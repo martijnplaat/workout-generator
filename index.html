@@ -177,7 +177,17 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--mute);font-size:14px}
 td.n{white-space:nowrap}
-.race td{background:color-mix(in srgb,var(--tape) 30%,transparent)}
+.raceday td{background:color-mix(in srgb,var(--tape) 35%,var(--bg));color:var(--ink)}
+.raceday td:first-child{padding-left:8px}
+@media(max-width:600px){
+ .weeks .scroll{overflow:visible}.weeks table,.weeks tbody{display:block}.weeks thead{display:none}
+ .weeks tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+ .weeks td{border:0;padding:0;background:none}
+ .weeks td:nth-child(1){grid-column:1;font-weight:600}.weeks td:nth-child(4){grid-column:2;grid-row:1;text-align:right;font-weight:600}
+ .weeks td:nth-child(2),.weeks td:nth-child(3),.weeks td:nth-child(5){grid-column:1/-1}
+ .weeks tr.raceday{background:color-mix(in srgb,var(--tape) 35%,var(--bg));border-radius:8px;padding:12px;border:0;margin:6px 0}
+ .weeks tr.raceday td{background:none;padding-left:0}
+}
 td button{min-height:36px;padding:0 10px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
@@ -370,7 +380,7 @@ function plan(o){
    out.push({dow:(race.getDay()+6)%7,date:race,type:'WEDSTRIJD: '+(o.raceName||DNAME[key]),race:1,steps:[RUN({km:D>40?42.2:D>20?21.1:D,p:racePace})]});
   }
   out.sort((a,b)=>a.date-b.date);
-  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('\n');s.week=w;s.phase=phase;s.title=title(s,w)}
+  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ').replace(/(\d)\.(\d)/g,'$1,$2');s.en=s.steps.map(x=>stepTxt(x,0)).join('\n');s.week=w;s.phase=phase;s.title=title(s,w)}
   weeks.push({w,start:wStart,phase,cut,km:Math.round(out.reduce((a,s)=>a+s.km,0)),s:out,Z});
  }
  // feasibility
@@ -523,7 +533,7 @@ function render(){
  $('planTitle').textContent='Je schema: '+P.N+' weken naar '+(o.raceName||goalName);
  const fd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
  $('weeks').innerHTML=P.weeks.map(w=>`<details ${w.w<=2||w.w==P.N?'open':''}><summary><b>Week ${w.w}</b><span>${fd(w.start)}</span><span class="ph">${G.PH[w.phase]}${w.cut?' · herstel':''}</span><span class="km">${w.km} km</span></summary>
- <div class="scroll"><table class="stack"><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Kopieer voor Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'race':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td><b>${esc(s.title.split(' · ')[1])}</b><br><span class="note">${esc(s.type)}</span></td><td>${esc(s.nl)}</td><td class="n">${s.km}</td><td class="n"><button class="ghost" data-c="${w.w}-${i}-t">Titel</button> <button class="ghost" data-c="${w.w}-${i}-x">Training</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
+ <div class="scroll"><table><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Kopieer voor Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'raceday':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td><b>${esc(s.title.split(' · ')[1])}</b><br><span class="note">${esc(s.type)}</span></td><td>${esc(s.nl)}</td><td class="n">${String(s.km).replace('.',',')} km</td><td class="n"><button class="ghost" data-c="${w.w}-${i}-t">Titel</button> <button class="ghost" data-c="${w.w}-${i}-x">Training</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
  $('exTag').hidden=dirty;$('formErr').textContent='';if(dirty)saveForm();
  $('saved').hidden=!dirty;
  try{localStorage.setItem('sg-analysis',JSON.stringify(A))}catch(e){}
