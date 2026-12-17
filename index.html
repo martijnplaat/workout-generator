@@ -72,7 +72,8 @@ label small,.note{font-weight:400;color:var(--mute);font-size:14px}
 .days label{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:6px;padding:0 12px;min-height:44px;font-weight:600;cursor:pointer}
 .days input{width:auto;min-height:0}
 .days label:has(input:checked){border-color:var(--tar);background:var(--tar);color:#fff}
-.found{margin-top:12px;font-size:15px}
+.found{margin-top:12px;font-size:15px;padding:12px 14px;border-radius:8px;background:var(--bg)}
+.found.ok{background:color-mix(in srgb,var(--tar) 12%,var(--bg))}.found.ok b{font-size:17px}
 .found ul{margin:.4em 0;padding-left:1.2em}
 ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
 .err{color:var(--tar2);font-weight:600}
@@ -84,7 +85,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   <h2>1. Je huidige niveau</h2>
   <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend en alleen in jouw browser onthouden. Niemand anders ziet je gegevens.</p>
   <div class="drop" id="drop">
-   <label for="csv">Strava-export: activities.csv</label>
+   <label for="csv">Kies of sleep hier je activities.csv uit de Strava-export</label>
    <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:8px">
   </div>
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Hoe krijg ik activities.csv?</summary>
@@ -95,7 +96,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
     <li>Pak de zip uit en upload hier alleen het bestand activities.csv.</li>
    </ol>
   </details>
-  <div class="found" id="found"></div>
+  <div class="found" id="found" aria-live="polite">Nog geen Strava-export ingelezen. Het schema gebruikt de waarden hieronder.</div>
   <button class="ghost" id="clr" hidden style="margin-top:8px">Wis ingelezen Strava-gegevens</button>
   <p class="note" style="margin:14px 0 0">Of vul het zelf in (of pas aan wat uit Strava kwam):</p>
   <div class="grid2">
@@ -458,7 +459,7 @@ function render(){
  const need=P.need,lvl=need<=P.allow*0.6?0:need<=P.allow?1:2;
  const v=$('verdict');v.className='verdict '+(lvl==2?'warn':'ok');
  v.textContent=need<=0?'Je loopt dit doel nu al: overweeg een scherpere tijd.':['Realistisch doel.','Ambitieus maar haalbaar.','Erg ambitieus voor deze periode.'][lvl];
- const adv=[`Op basis van je huidige niveau loop je nu ongeveer ${G.fmt(P.pred)} op de ${goalName}. Je doel ${G.fmt(o.goal)} vraagt ${Math.max(0,Math.round(need*1000)/10)}% verbetering in ${P.N} weken.`];
+ const adv=[A?`Gebaseerd op je Strava-export (${A.n} runs). Je kunt de waarden bij stap 1 nog aanpassen.`:'Gebaseerd op je eigen invoer bij stap 1 (nog geen Strava-export ingelezen).',`Op basis van je huidige niveau loop je nu ongeveer ${G.fmt(P.pred)} op de ${goalName}. Je doel ${G.fmt(o.goal)} vraagt ${Math.max(0,Math.round(need*1000)/10)}% verbetering in ${P.N} weken.`];
  if(lvl==2)adv.push(`Een realistischer doel voor deze periode is ongeveer ${G.fmt(P.pred*(1-P.allow*0.8))}. Het schema gebruikt wel je eigen doel als eindtempo.`);
  if(P.days.length==2)adv.push('Met 2 loopdagen is vooral een (halve) marathon krap. Voeg als het kan fietsen, zwemmen of schaatsen toe.');
  else if(P.days.length==3&&o.dist>=21)adv.push('3 loopdagen is genoeg als je er 1–2 keer per week een andere duursport of krachttraining naast doet.');
@@ -494,13 +495,13 @@ function useAnalysis(a,src){A=a;$('clr').hidden=false;const f=$('found');
  const li=[`${a.n} hardloopactiviteiten gevonden${a.recent?'':' (geen in de laatste 8 weken: de nieuwste zijn gebruikt)'}`,`Gemiddeld ${a.weeklyKm} km per week, ${String(a.perWeek).replace('.',',')} runs per week`,`Langste run: ${String(a.longest).replace('.',',')} km`];
  if(a.t5)li.push(`Beste prestatie, omgerekend naar 5 km: ${G.fmt(a.t5)}${a.best?` (uit een run van ${a.best.km.toFixed(1).replace('.',',')} km op ${a.best.d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})})`:''}`);
  if(a.longPace)li.push(`Tempo lange runs (12 km+): ${G.mp(a.longPace)}/km`);
- f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+ f.classList.add('ok');f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
  if(a.t5){$('refDist').value='5';const t=Math.round(a.t5);$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0')}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
 }
 function readFile(file){if(!file)return;const r=new FileReader();$('found').textContent='Bezig met lezen…';
- r.onload=()=>{try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Uit je Strava-export:');dirty=true;go()}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+ r.onload=()=>{$('found').classList.remove('ok');try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Ingelezen uit '+file.name+':');dirty=true;go();toast('Strava-export ingelezen');$('found').scrollIntoView({block:'nearest'})}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
  r.onerror=()=>{$('found').innerHTML='<span class="err">Het bestand kon niet worden gelezen.</span>'};r.readAsText(file)}
-$('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-analysis')}catch(e){}$('found').textContent='Gewist.';$('clr').hidden=true;$('csv').value='';go()});
+$('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-analysis')}catch(e){}$('found').textContent='Strava-gegevens gewist. Het schema gebruikt de waarden hieronder.';$('found').classList.remove('ok');$('clr').hidden=true;$('csv').value='';go()});
 $('csv').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
 try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:');dirty=true}}catch(e){}
