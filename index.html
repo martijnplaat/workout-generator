@@ -81,7 +81,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
 <div class="wrap steps">
  <div class="box">
   <h2>1. Je huidige niveau</h2>
-  <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend.</p>
+  <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend en alleen in jouw browser onthouden. Niemand anders ziet je gegevens.</p>
   <div class="drop" id="drop">
    <label for="csv">Strava-export: activities.csv</label>
    <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:8px">
@@ -95,13 +95,14 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
    </ol>
   </details>
   <div class="found" id="found"></div>
+  <button class="ghost" id="clr" hidden style="margin-top:8px">Wis ingelezen Strava-gegevens</button>
   <p class="note" style="margin:14px 0 0">Of vul het zelf in (of pas aan wat uit Strava kwam):</p>
   <div class="grid2">
    <label for="refDist">Recente prestatie
     <select id="refDist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2">Marathon</option></select></label>
-   <label for="refTime">Tijd <small>(u:mm:ss of mm:ss)</small><input id="refTime" inputmode="numeric" value="23:13"></label>
-   <label for="wkKm">Kilometers per week nu<input id="wkKm" type="number" min="0" max="200" value="27"></label>
-   <label for="longest">Langste run laatste 2 maanden <small>(km)</small><input id="longest" type="number" min="0" max="60" value="21"></label>
+   <label for="refTime">Tijd <small>(u:mm:ss of mm:ss)</small><input id="refTime" inputmode="numeric" value="27:00"></label>
+   <label for="wkKm">Kilometers per week nu<input id="wkKm" type="number" min="0" max="200" value="20"></label>
+   <label for="longest">Langste run laatste 2 maanden <small>(km)</small><input id="longest" type="number" min="0" max="60" value="12"></label>
   </div>
  </div>
 
@@ -109,16 +110,16 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   <h2>2. Je doel</h2>
   <div class="grid2">
    <label for="dist">Afstand
-    <select id="dist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2" selected>Marathon</option></select></label>
-   <label for="goal">Doeltijd<input id="goal" inputmode="numeric" value="3:30:00"></label>
-   <label for="race">Wedstrijddatum<input id="race" type="date" value="2027-10-31"></label>
+    <select id="dist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1" selected>Halve marathon</option><option value="42.2">Marathon</option></select></label>
+   <label for="goal">Doeltijd<input id="goal" inputmode="numeric" value="1:59:00"></label>
+   <label for="race">Wedstrijddatum<input id="race" type="date"></label>
    <label for="start">Start schema<input id="start" type="date"></label>
   </div>
   <label style="margin-top:14px">Op welke dagen kun je lopen?</label>
   <div class="days" id="days"></div>
   <div class="grid2">
    <label for="longDay">Dag lange duurloop<select id="longDay"></select></label>
-   <label for="raceName">Naam wedstrijd <small>(optioneel)</small><input id="raceName" value="Marathon Den Haag"></label>
+   <label for="raceName">Naam wedstrijd <small>(optioneel)</small><input id="raceName" placeholder="Bijv. stadsloop"></label>
   </div>
   <p class="err" id="formErr" role="alert"></p>
   <button id="go" style="margin-top:4px">Maak mijn schema</button>
@@ -189,7 +190,9 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
   <div class="box"><h3>Apple Watch</h3>
    <ol><li>Installeer Workout Writer (of een vergelijkbare app) op de iPhone die aan je Watch gekoppeld is.</li>
    <li>Tik bij een training op "Titel" en plak die als naam van de workout. Tik daarna op "Training" en plak de stappen.</li>
-   <li>Stuur hem naar je Watch: je vindt hem in de Workout-app onder Hardlopen buiten.</li></ol>
+   <li>Tik in Workout Writer bij de workout op de drie puntjes → "Voorbeeld voor Apple Watch" en stuur hem naar de juiste categorie (Buiten hardlopen).</li>
+   <li>Voeg per week de <b>laatste</b> training als eerste toe en de eerste als laatste. Dan staat de eerste training van de week bovenaan op je Watch.</li>
+   <li>Op de Watch kies je de training via de drie puntjes bij Buiten hardlopen.</li></ol>
    <p class="note">Apps als Watchletic kunnen ook de FIT-bestanden uit de zip importeren.</p></div>
   <div class="box"><h3>Garmin</h3>
    <ol><li>Download de FIT-zip en pak hem uit.</li>
@@ -426,6 +429,7 @@ $('days').innerHTML=DN.map((n,i)=>`<label><input type="checkbox" id="d${i}" valu
 $('longDay').innerHTML=DN.map((n,i)=>`<option value="${i}" ${i==6?'selected':''}>${['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'][i]}</option>`).join('');
 const today=new Date();
 $('start').value=G.dkey(G.addD(G.monday(today),7));
+if(!$('race').value)$('race').value=G.dkey(G.addD(G.monday(today),7*20+6));
 let P=null,A=null,dirty=false;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
 function note(){$('dlNote').textContent=DL.ns||!inClaude?'':'Downloaden kan in deze weergave niet. Gebruik "Kopieer als tabel" of de Kopieer-knoppen per training, of open de pagina in claude.ai.'}
@@ -485,7 +489,7 @@ $('xTxt').addEventListener('click',()=>save(base()+'-watch.txt',G.toTXT(P)));
 $('xFit').addEventListener('click',()=>save(base()+'-garmin-fit.zip',G.fitZip(P,Date.now())));
 $('cCsv').addEventListener('click',async()=>{if(!P)return;try{await navigator.clipboard.writeText(G.toTSV(P));toast('Tabel gekopieerd: plak in Numbers, Excel of Sheets')}catch(e){toast('Kopiëren lukte niet')}});
 
-function useAnalysis(a,src){A=a;const f=$('found');
+function useAnalysis(a,src){A=a;$('clr').hidden=false;const f=$('found');
  const li=[`${a.n} hardloopactiviteiten gevonden${a.recent?'':' (geen in de laatste 8 weken: de nieuwste zijn gebruikt)'}`,`Gemiddeld ${a.weeklyKm} km per week, ${String(a.perWeek).replace('.',',')} runs per week`,`Langste run: ${String(a.longest).replace('.',',')} km`];
  if(a.t5)li.push(`Beste prestatie, omgerekend naar 5 km: ${G.fmt(a.t5)}${a.best?` (uit een run van ${a.best.km.toFixed(1).replace('.',',')} km op ${a.best.d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})})`:''}`);
  if(a.longPace)li.push(`Tempo lange runs (12 km+): ${G.mp(a.longPace)}/km`);
@@ -495,6 +499,7 @@ function useAnalysis(a,src){A=a;const f=$('found');
 function readFile(file){if(!file)return;const r=new FileReader();$('found').textContent='Bezig met lezen…';
  r.onload=()=>{try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Uit je Strava-export:');dirty=true;go()}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
  r.onerror=()=>{$('found').innerHTML='<span class="err">Het bestand kon niet worden gelezen.</span>'};r.readAsText(file)}
+$('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-analysis')}catch(e){}$('found').textContent='Gewist.';$('clr').hidden=true;$('csv').value='';go()});
 $('csv').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
 try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:');dirty=true}}catch(e){}

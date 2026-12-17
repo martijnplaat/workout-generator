@@ -2,7 +2,7 @@
 
 Een webpagina die een persoonlijk hardloopschema maakt voor 5 km, 10 km, een halve of een hele marathon. Je uploadt je Strava-export (of vult je niveau zelf in), kiest je doel en je loopdagen, en krijgt een schema met intervallen, tempolopen en duurlopen, klaar voor je Apple Watch, Garmin of agenda.
 
-Alles draait in de browser: er gaat geen data naar een server, en er is geen build-stap of backend nodig.
+Alles draait in de browser: er gaat geen data naar een server, en er is geen build-stap of backend nodig. Een ingelezen Strava-export wordt alleen in de browser van die gebruiker onthouden (localStorage) en is met één knop te wissen.
 
 ## Gebruik
 
@@ -20,6 +20,13 @@ Alles draait in de browser: er gaat geen data naar een server, en er is geen bui
 | Garmin FIT-workouts (.zip) | Uitpakken en de `.fit`-bestanden (met dezelfde titel als naam) in `GARMIN/NewFiles` op je horloge zetten (USB). Ook te importeren in apps als Watchletic |
 | Agenda (.ics) | Elke training als afspraak met de titel, de beschrijving en de Watch-tekst |
 | CSV / Kopieer als tabel | Spreadsheet (Numbers, Excel, Google Sheets) |
+
+### Apple Watch: zo zet je een week klaar
+
+1. Tik bij een training op **Titel** en plak die als naam in Workout Writer; tik op **Training** en plak de stappen.
+2. Tik in Workout Writer bij de workout op de drie puntjes → **Voorbeeld voor Apple Watch** en stuur hem naar de juiste categorie (Buiten hardlopen).
+3. Voeg per week de **laatste** training als eerste toe en de eerste als laatste. Dan staat de eerste training van de week bovenaan op je Watch.
+4. Op de Watch kies je de training via de drie puntjes bij Buiten hardlopen.
 
 ## Hosten met GitHub Pages
 
