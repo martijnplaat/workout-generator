@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardloopschema-generator</title>
+<meta name="claude:search" content="Een hardloopschema-generator die van je Strava-export of je eigen invoer een persoonlijk trainingsschema maakt voor 5 km tot marathon. Je kiest doel, wedstrijddatum en het aantal looptdagen per week en krijgt per week intervallen, tempolopen en duurlopen met tempozones. Exporteer naar Apple Watch-tekst, Garmin FIT-workouts, CSV en agenda (.ics). Lijkt op een trainingsplanner of marathonschema-app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f1f1f1);--mute:light-dark(#5c5c5c,#a9a9a9);--line:light-dark(#e3e3e3,#2c2c2c);--card:light-dark(#f4f4f4,#1c1c1c);--tar:#cf4a24;--tar2:light-dark(#b23d1c,#e2643c);--tape:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,40px)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-weight:600;font-size:15px}
+label small,.note{font-weight:400;color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--tar);color:#fff;background-image:repeating-linear-gradient(90deg,transparent 0 calc(16.66% - 2px),rgba(255,255,255,.28) calc(16.66% - 2px) 16.66%)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,56px);align-items:end}
+.hero h1{font-size:clamp(36px,4.6vw,58px);overflow-wrap:break-word;hyphens:auto}
+.hero p{max-width:34em;margin:.6em 0 0;font-size:17px}
+.read{background:rgba(0,0,0,.22);border-radius:10px;padding:18px}
+.big{font:700 clamp(44px,7vw,76px)/1 "Barlow Condensed",sans-serif}
+.kv{display:flex;flex-wrap:wrap;gap:6px 22px;margin:.4em 0 12px;font-size:15px}
+.kv b{font:700 22px "Barlow Condensed",sans-serif;display:block}
+#bars{display:flex;align-items:flex-end;gap:2px;height:120px}
+#bars i{flex:1;background:#fff;border-radius:2px 2px 0 0;min-height:2px}
+#bars i.c{background:rgba(255,255,255,.55)}#bars i.r{background:var(--tape)}
+.ex{display:inline-block;margin-top:10px;font-size:14px;background:#fff;color:#141414;border-radius:4px;padding:2px 8px}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}}
+</style>
+<header class="band hero">
+<div class="wrap">
+ <div>
+  <h1>Hardloopschema-generator</h1>
+  <p>Upload je Strava-export of vul je niveau in, kies je doel en het aantal dagen dat je loopt. Je krijgt een schema met intervallen, tempolopen en duurlopen, klaar voor je Apple Watch, Garmin of agenda.</p>
+  <span class="ex" id="exTag">Voorbeeldschema: vul hieronder je eigen gegevens in</span>
+ </div>
+ <div class="read" aria-live="polite">
+  <div class="big" id="hTitle"></div>
+  <div class="kv" id="hKv"></div>
+  <div id="bars" role="img" aria-label="Kilometers per week"></div>
+  <div class="note" style="color:#fff;opacity:.85;margin-top:6px">Kilometers per week · lichter = herstelweek · geel = wedstrijdweek</div>
+ </div>
+</div>
+</header>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.box{background:var(--card);border-radius:10px;padding:clamp(16px,2.5vw,28px)}
+.box h2{margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:14px}
+.drop{border:2px dashed var(--mute);border-radius:8px;padding:16px;margin-top:12px;text-align:center}
+.drop.on{border-color:var(--tar);background:color-mix(in srgb,var(--tar) 8%,transparent)}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.days label{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:6px;padding:0 12px;min-height:44px;font-weight:600;cursor:pointer}
+.days input{width:auto;min-height:0}
+.days label:has(input:checked){border-color:var(--tar);background:var(--tar);color:#fff}
+.found{margin-top:12px;font-size:15px}
+.found ul{margin:.4em 0;padding-left:1.2em}
+ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
+.err{color:var(--tar2);font-weight:600}
+@media(max-width:760px){.steps,.grid2{grid-template-columns:1fr}}
+</style>
+<section class="band">
+<div class="wrap steps">
+ <div class="box">
+  <h2>1. Je huidige niveau</h2>
+  <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend.</p>
+  <div class="drop" id="drop">
+   <label for="csv">Strava-export: activities.csv</label>
+   <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:8px">
+  </div>
+  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Hoe krijg ik activities.csv?</summary>
+   <ol class="how">
+    <li>Log in op strava.com (op de website, niet in de app).</li>
+    <li>Ga naar Instellingen → Mijn account → "Je account downloaden of verwijderen" → Aan de slag.</li>
+    <li>Kies "Archief aanvragen". Je krijgt binnen een paar uur een mail met een zip.</li>
+    <li>Pak de zip uit en upload hier alleen het bestand activities.csv.</li>
+   </ol>
+  </details>
+  <div class="found" id="found"></div>
+  <p class="note" style="margin:14px 0 0">Of vul het zelf in (of pas aan wat uit Strava kwam):</p>
+  <div class="grid2">
+   <label for="refDist">Recente prestatie
+    <select id="refDist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2">Marathon</option></select></label>
+   <label for="refTime">Tijd <small>(u:mm:ss of mm:ss)</small><input id="refTime" inputmode="numeric" value="23:13"></label>
+   <label for="wkKm">Kilometers per week nu<input id="wkKm" type="number" min="0" max="200" value="27"></label>
+   <label for="longest">Langste run laatste 2 maanden <small>(km)</small><input id="longest" type="number" min="0" max="60" value="21"></label>
+  </div>
+ </div>
+
+ <div class="box">
+  <h2>2. Je doel</h2>
+  <div class="grid2">
+   <label for="dist">Afstand
+    <select id="dist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2" selected>Marathon</option></select></label>
+   <label for="goal">Doeltijd<input id="goal" inputmode="numeric" value="3:30:00"></label>
+   <label for="race">Wedstrijddatum<input id="race" type="date" value="2027-10-31"></label>
+   <label for="start">Start schema<input id="start" type="date"></label>
+  </div>
+  <label style="margin-top:14px">Op welke dagen kun je lopen?</label>
+  <div class="days" id="days"></div>
+  <div class="grid2">
+   <label for="longDay">Dag lange duurloop<select id="longDay"></select></label>
+   <label for="raceName">Naam wedstrijd <small>(optioneel)</small><input id="raceName" value="Marathon Den Haag"></label>
+  </div>
+  <p class="err" id="formErr" role="alert"></p>
+  <button id="go" style="margin-top:4px">Maak mijn schema</button>
+ </div>
+</div>
+</section>
+
+<style>
+.adv{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.verdict{font:700 clamp(24px,3.2vw,34px)/1.1 "Barlow Condensed",sans-serif;margin:.2em 0 .4em}
+.verdict.ok{color:var(--ink)}.verdict.warn{color:var(--tar2)}
+.zone{display:grid;grid-template-columns:7.5em 5.5em minmax(0,1fr);gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.zone b{font-family:"Barlow Condensed",sans-serif;font-size:20px}
+.zone .bar{height:10px;border-radius:5px;background:var(--tar)}
+@media(max-width:760px){.adv{grid-template-columns:1fr}}
+</style>
+<section class="band" style="background:var(--card)">
+<div class="wrap adv">
+ <div>
+  <h2>Haalbaarheid</h2>
+  <div class="verdict" id="verdict"></div>
+  <div id="advice"></div>
+ </div>
+ <div>
+  <h2>Tempozones</h2>
+  <p class="note" style="margin:.3em 0 6px" id="zoneNote"></p>
+  <div id="zones"></div>
+ </div>
+</div>
+</section>
+
+<style>
+.exp{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.weeks details{border-top:1px solid var(--line)}
+.weeks summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:12px 0;list-style:none}
+.weeks summary::-webkit-details-marker{display:none}
+.weeks summary b{font:700 22px "Barlow Condensed",sans-serif;min-width:5.5em}
+.weeks summary .ph{font-size:14px;border-radius:4px;padding:0 8px;background:var(--card)}
+.weeks summary .km{margin-left:auto;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n{white-space:nowrap}
+.race td{background:color-mix(in srgb,var(--tape) 30%,transparent)}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.watch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+.watch h3{font-size:24px;margin-bottom:4px}
+.watch p,.watch ol{font-size:15px;margin:.3em 0}
+.watch ol{padding-left:1.2em}
+@media(max-width:860px){.watch{grid-template-columns:1fr}}
+</style>
+<section class="band">
+<div class="wrap">
+ <h2 id="planTitle">Je schema</h2>
+ <div class="exp">
+  <button id="xCsv">CSV / spreadsheet</button>
+  <button id="xIcs">Agenda (.ics)</button>
+  <button id="xFit">Garmin FIT-workouts (.zip)</button>
+  <button id="xTxt" class="ghost">Watch-teksten (.txt)</button>
+  <button id="cCsv" class="ghost">Kopieer als tabel</button>
+ </div>
+ <p class="note" id="dlNote" style="margin:0 0 12px"></p>
+ <div class="weeks" id="weeks"></div>
+
+ <div class="watch">
+  <div class="box"><h3>Apple Watch</h3>
+   <ol><li>Installeer Workout Writer (of een vergelijkbare app) op de iPhone die aan je Watch gekoppeld is.</li>
+   <li>Tik bij een training op "Kopieer" en plak de tekst in de app.</li>
+   <li>Stuur hem naar je Watch: je vindt hem in de Workout-app onder Hardlopen buiten.</li></ol>
+   <p class="note">Apps als Watchletic kunnen ook de FIT-bestanden uit de zip importeren.</p></div>
+  <div class="box"><h3>Garmin</h3>
+   <ol><li>Download de FIT-zip en pak hem uit.</li>
+   <li>Sluit je horloge met de kabel aan op je computer.</li>
+   <li>Zet de .fit-bestanden van de komende weken in de map GARMIN/NewFiles. Na loskoppelen staan ze onder Training → Workouts.</li></ol>
+   <p class="note">Werkt op de meeste Garmin-horloges die workouts ondersteunen.</p></div>
+  <div class="box"><h3>Strava en agenda</h3>
+   <p>Strava kan geen eigen intervaltrainingen naar je horloge sturen. Zet het schema daarom in je agenda met het .ics-bestand: elke training is een afspraak met de beschrijving en de Watch-tekst erin.</p>
+   <p class="note">Je trainingen komen via je horloge weer gewoon in Strava terecht.</p></div>
+ </div>
+</div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script id="core">
+{
+const DIST={'5':5,'10':10,'21.1':21.0975,'42.2':42.195};
+const DNAME={'5':'5 km','10':'10 km','21.1':'halve marathon','42.2':'marathon'};
+const rieg=(t,a,b)=>t*Math.pow(b/a,1.06);
+const r5=s=>Math.round(s/5)*5;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const pt=s=>{const p=String(s).trim().split(/[:.]/).map(Number);if(p.some(isNaN)||!p.length)return NaN;return p.reduce((a,b)=>a*60+b,0)};
+const DAY=864e5;
+const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pdate=s=>{const m=String(s).match(/(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+
+function zones(t5,goalPace,dist){
+ const p5=t5/5,p10=rieg(t5,5,10)/10,ph=rieg(t5,5,21.0975)/21.0975,pm=rieg(t5,5,42.195)/42.195;
+ return {E:r5(pm*1.21),EL:r5(pm*1.17),EH:r5(pm*1.26),CD:r5(pm*1.25),MP:Math.round(pm),HMP:r5(ph),TEN:r5(p10),T:r5(p10+5),FIVE:r5(p5),I:r5(p5-5),R:r5(p5-15)};
+}
+
+/* ---- CSV ---- */
+function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows}
+const MON={jan:0,feb:1,mar:2,mrt:2,apr:3,may:4,mei:4,jun:5,jul:6,aug:7,sep:8,oct:9,okt:9,nov:10,dec:11};
+function pActDate(s){let m=String(s).match(/([A-Za-z]{3})[a-z.]* (\d{1,2}),? (\d{4}),? (\d{1,2}):(\d{2})(?::(\d{2}))? ?([AP]M)?/i);
+ if(m&&MON[m[1].toLowerCase()]!=null){let h=+m[4];if(m[7]){h=h%12+(/p/i.test(m[7])?12:0)}return new Date(+m[3],MON[m[1].toLowerCase()],+m[2],h,+m[5])}
+ m=String(s).match(/(\d{1,2}) ([A-Za-z]{3})[a-z.]* (\d{4})/);if(m&&MON[m[2].toLowerCase()]!=null)return new Date(+m[3],MON[m[2].toLowerCase()],+m[1]);
+ m=String(s).match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);
+ const d=new Date(s);return isNaN(d)?null:d}
+const num=s=>{s=String(s||'').trim();if(!s)return 0;if(/^\d{1,3}(\.\d{3})*,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,s.includes('.')?'':'.');const n=parseFloat(s);return isNaN(n)?0:n};
+function analyze(text,today){
+ const rows=parseCSV(text).filter(r=>r.length>3);if(rows.length<2)throw new Error('Geen activiteiten gevonden in dit bestand.');
+ const h=rows[0].map(x=>x.trim().toLowerCase());
+ const ix=re=>h.findIndex(x=>re.test(x)),all=re=>h.map((x,i)=>re.test(x)?i:-1).filter(i=>i>=0);
+ const iD=ix(/^activity date$|^activiteitsdatum$|^datum/),iT=ix(/^activity type$|^activiteitstype$|^type/),dI=all(/^distance$|^afstand$/),iM=ix(/^moving time$|^bewegingstijd$/),eI=all(/^elapsed time$|^verstreken tijd$/);
+ if(iD<0||iT<0||!dI.length)throw new Error('Dit lijkt geen Strava activities.csv te zijn (kolommen voor datum, type of afstand ontbreken).');
+ const runs=[];
+ for(const r of rows.slice(1)){
+  if(!/run|loop|hardl/i.test(r[iT]||''))continue;
+  const d=pActDate(r[iD]);if(!d)continue;
+  let km=0;const last=num(r[dI[dI.length-1]]);if(dI.length>1&&last>100)km=last/1000;else{const f=num(r[dI[0]]);km=f>200?f/1000:f}
+  let s=iM>=0?num(r[iM]):0;if(!s&&eI.length)s=num(r[eI[eI.length-1]])||num(r[eI[0]]);
+  if(km<0.5||s<120)continue;runs.push({d,km,s,p:s/km});
+ }
+ if(!runs.length)throw new Error('Geen hardloopactiviteiten gevonden.');
+ const t0=today.getTime(),w8=runs.filter(x=>t0-x.d<56*DAY&&x.d<=today),w16=runs.filter(x=>t0-x.d<112*DAY&&x.d<=today);
+ const base=w8.length?w8:runs.slice().sort((a,b)=>b.d-a.d).slice(0,8);
+ const weeks=w8.length?8:Math.max(1,(Math.max(...base.map(x=>+x.d))-Math.min(...base.map(x=>+x.d)))/(7*DAY));
+ const tot=base.reduce((a,x)=>a+x.km,0);
+ let t5=Infinity,best=null;for(const x of (w16.length?w16:runs))if(x.km>=3){const e=rieg(x.s,x.km,5);if(e<t5){t5=e;best=x}}
+ const longs=base.filter(x=>x.km>=12);
+ return {n:runs.length,weeklyKm:Math.round(tot/weeks),perWeek:+(base.length/weeks).toFixed(1),longest:Math.round(Math.max(...base.map(x=>x.km))*10)/10,t5:isFinite(t5)?t5:null,best,longPace:longs.length?longs.reduce((a,x)=>a+x.s,0)/longs.reduce((a,x)=>a+x.km,0):null,recent:!!w8.length};
+}
+
+/* ---- steps ---- */
+const W=(km,p)=>({t:'wu',km,p}),C=(km,p)=>({t:'cd',km,p}),E=(km,p)=>({t:'run',km,p,easy:1}),RUN=(o)=>({t:'run',...o}),REP=(n,work,rec)=>({rep:n,work,rec});
+const mp=s=>String(Math.floor(s/60))+':'+String(Math.round(s%60)).padStart(2,'0');
+const dTxt=(o,nl)=>o.m!=null?(o.m<1000?o.m+' m':(o.m/1000)+' km'):o.km!=null?o.km+' km':tTxt(o.s,nl);
+const tTxt=(s,nl)=>{if(s<120&&s%60)return s+' sec';const m=Math.floor(s/60),x=s%60;return (m?m+' min':'')+(m&&x?' ':'')+(x?x+' sec':'')};
+function stepTxt(st,nl){
+ if(st.rep){const w=st.work,r=st.rec;const rt=r.m!=null?dTxt(r,nl)+(nl?' wandelen':' walk'):tTxt(r.s,nl)+(nl?' dribbelen':' easy jog');
+  return nl?`${st.rep}× ${dTxt(w,nl)} op ${mp(w.p)}/km, ${rt}`:`${st.rep} x ${dTxt(w,nl)} @ ${mp(w.p)}/km, ${rt}`}
+ if(st.t=='wu')return nl?`${st.km} km inlopen`:`${st.km} km warm-up @ ${mp(st.p)}/km`;
+ if(st.t=='cd')return nl?`${st.km} km uitlopen`:`${st.km} km cool down @ ${mp(st.p)}/km`;
+ if(st.easy)return nl?`${st.km} km rustig op ${mp(st.p)}/km`:`${st.km} km easy @ ${mp(st.p)}/km`;
+ return nl?`${dTxt(st,nl)} op ${mp(st.p)}/km`:`${dTxt(st,nl)} @ ${mp(st.p)}/km`;
+}
+const kmOf=(st,E0)=>st.rep?st.rep*(kmOf(st.work,E0)+(st.rec.m!=null?st.rec.m/1000:st.rec.s/(E0*1.1))):st.km!=null?st.km:st.m!=null?st.m/1000:st.s/st.p;
+
+function plan(o){
+ const D=DIST[o.dist],key=o.dist,racePace=Math.floor(o.goal/D);
+ const t5g=rieg(o.goal,D,5),t5c=o.t5||t5g*1.06;
+ const ws=monday(o.start),race=o.race,rw=monday(race),N=Math.round((rw-ws)/(7*DAY))+1;
+ if(N<6)throw new Error('Te weinig tijd: kies een startdatum minstens 6 weken voor de wedstrijd.');
+ if(N>60)throw new Error('Meer dan 60 weken: kies een latere startdatum.');
+ const days=[...new Set(o.days)].sort((a,b)=>a-b);if(days.length<2)throw new Error('Kies minstens 2 loopdagen.');
+ const long=days.includes(o.longDay)?o.longDay:days[days.length-1],rest=days.filter(d=>d!=long);
+ const q1d=rest[0],q2d=rest.length>=2?rest[Math.min(2,rest.length-1)]:null,ez=rest.filter(d=>d!=q1d&&d!=q2d);
+ const TP={'42.2':3,'21.1':2,'10':1,'5':1}[key],S=clamp(Math.round((N-TP)*0.35),4,12),B=N-TP-S;
+ const peakL={'42.2':32,'21.1':21,'10':16,'5':13}[key],L0=clamp(Math.round(Math.min((o.longest||8)*0.85,Math.max((o.weeklyKm||16)*0.5,8))),6,peakL);
+ const peakE={'42.2':12,'21.1':10,'10':8,'5':7}[key],E0=clamp(Math.round((o.weeklyKm||20)/Math.max(2,days.length)),5,peakE);
+ const Zg=zones(t5g);Zg.MP=Math.floor(racePace);
+ const weeks=[];let c1=0,cs=0;
+ for(let w=1;w<=N;w++){
+  const phase=w<=B?'base':w<=B+S?'spec':'taper',wStart=addD(ws,(w-1)*7);
+  const f=clamp((w-1)/Math.max(1,B+S*0.5),0,1),t5w=t5c>t5g?t5c+(t5g-t5c)*f:t5g;
+  const Z=zones(t5w);if(phase!='base'){Z.MP=Zg.MP;Z.HMP=Zg.HMP;Z.TEN=Zg.TEN;Z.FIVE=Zg.FIVE}
+  const cut=phase!='taper'&&w%4==0&&w<B+S,q=clamp((w-1)/Math.max(1,B+S-1),0,1),qs=phase=='spec'?clamp((w-B-1)/Math.max(1,S-1),0,1):0;
+  let L=Math.round(L0+(peakL-L0)*clamp((w-1)/Math.max(1,B+S-3),0,1));if(cut)L=Math.round(L*0.72);
+  let Ek=Math.round(E0+(peakE-E0)*q);if(cut)Ek=Math.max(5,Math.round(Ek*0.8));
+  const wu=W(2,Z.E),cd=C(2,Z.CD),S_=[];
+  const strides=(k)=>({type:'Rustig + versnellingen',steps:[E(k,Z.E),REP(4,{m:100,p:Z.R},{m:100})]});
+  const easy=(k)=>({type:'Rustige duurloop',steps:[E(k,Z.E)]});
+  let Q1,Q2,LR;
+  if(phase=='taper'){
+   const ti=N-w,fac=key=='42.2'?[1,0.45,0.68][ti]:key=='21.1'?[1,0.6][ti]:1;
+   if(w<N){
+    Q1={type:'Intervallen',steps:[wu,REP(ti==2?5:4,{m:1000,p:Z.I},{s:120}),cd]};
+    Q2=key=='42.2'?{type:'Marathontempo',steps:[wu,RUN({km:ti==2?10:6,p:Zg.MP}),cd]}:{type:'Wedstrijdtempo',steps:[wu,REP(2,{m:key=='21.1'?3000:2000,p:key=='21.1'?Zg.HMP:Zg.TEN},{s:120}),cd]};
+    const Lk=Math.round(peakL*fac);LR=key=='42.2'&&ti==2?{type:'Lange duurloop + marathontempo',steps:[E(Lk-10,Z.E),RUN({km:8,p:Zg.MP}),C(2,Z.CD)]}:{type:'Lange duurloop',steps:[E(Lk,Z.E)]};
+   }else{
+    Q1={type:'Kort wedstrijdtempo',steps:[wu,REP(3,{m:1000,p:racePace},{s:60}),C(1,Z.CD)]};Q2=strides(5);LR=null;
+   }
+  }else if(cut){
+   Q1={type:'Fartlek',steps:[wu,REP(8,{s:60,p:Z.T},{s:60}),cd]};Q2=strides(Ek);LR={type:'Lange duurloop',steps:[E(L,Z.E)]};
+  }else if(phase=='base'){
+   const k=c1++%4;
+   Q1=[{type:'Intervallen',steps:[wu,REP(6+Math.round(6*q),{m:400,p:Z.R},{s:90}),cd]},{type:'Fartlek',steps:[wu,REP(8+Math.round(4*q),{s:60,p:Z.T},{s:60}),cd]},{type:'Intervallen',steps:[wu,REP(4+Math.round(4*q),{m:800,p:Z.I},{s:90}),cd]},{type:'Intervallen',steps:[wu,REP(4+Math.round(2*q),{m:1000,p:Z.I},{s:120}),cd]}][k];
+   const bl=[[2,2],[3,2],[2,3],[3,3],[2,4]][Math.min(4,Math.floor(q*5))];
+   Q2={type:'Drempeltraining',steps:[wu,REP(bl[0],{m:bl[1]*1000,p:Z.T},{s:120}),cd]};
+   LR={type:'Lange duurloop',steps:[E(L,Z.E)]};
+  }else{
+   const k=cs++%2,qq=qs;
+   const lib={'42.2':[REP(4+Math.round(2*qq),{m:1200,p:Z.I},{s:120}),REP(3,{m:2000+Math.round(qq)*1000,p:Z.T},{s:120})],
+    '21.1':[REP(3+Math.round(2*qq),{m:2000,p:Z.HMP},{s:90}),REP(5+Math.round(2*qq),{m:1000,p:Z.I},{s:120})],
+    '10':[REP(5+Math.round(3*qq),{m:1000,p:Z.TEN},{s:90}),REP(10+Math.round(4*qq),{m:400,p:Z.R},{s:60})],
+    '5':[REP(10+Math.round(4*qq),{m:400,p:Z.FIVE},{s:60}),REP(4+Math.round(2*qq),{m:1000,p:Z.FIVE},{s:150})]}[key];
+   Q1={type:{'42.2':['Intervallen','Drempeltraining'],'21.1':['Halve-marathontempo','Intervallen'],'10':['10 km-tempo','Snelheid'],'5':['5 km-tempo','5 km-tempo']}[key][k],steps:[wu,lib[k],cd]};
+   if(key=='42.2')Q2={type:'Marathontempo',steps:[wu,RUN({km:Math.round(6+8*qq),p:Z.MP}),cd]};
+   else if(key=='21.1')Q2=k?{type:'Tempoloop',steps:[wu,RUN({km:Math.round(5+3*qq),p:Z.T}),cd]}:{type:'Halve-marathontempo',steps:[wu,RUN({km:Math.round(6+4*qq),p:Z.HMP}),cd]};
+   else Q2={type:'Drempeltraining',steps:[wu,REP(key=='10'?2+Math.round(qq):3,{m:key=='10'?3000:2000,p:Z.T},{s:120}),cd]};
+   if(key=='42.2'&&k){const m=Math.round(L*0.3);LR={type:'Lange duurloop + marathontempo',steps:[E(L-m-2,Z.E),RUN({km:m,p:Z.MP}),C(2,Z.CD)]}}
+   else if(key=='21.1'&&k){const m=3+Math.round(2*qq);LR={type:'Lange duurloop + wedstrijdtempo',steps:[E(L-m,Z.E),RUN({km:m,p:Z.HMP})]}}
+   else LR={type:'Lange duurloop',steps:[E(L,Z.E)]};
+  }
+  // assign to days
+  const ses=[];const put=(d,x)=>{if(x)ses.push({dow:d,...x})};
+  if(q2d==null){put(q1d,w%2?Q1:Q2)}else{put(q1d,Q1);put(q2d,Q2)}
+  ez.forEach((d,i)=>put(d,i==0&&phase=='base'&&!cut?strides(Ek):easy(Ek)));
+  put(long,LR);
+  let out=ses.map(s=>({...s,date:addD(wStart,s.dow)}));
+  if(w==N){
+   out=out.filter(s=>s.date<race).map(s=>(race-s.date)<=DAY?{...s,type:'Rustig losmaken',steps:[E(4,Z.E)]}:s);
+   out.push({dow:(race.getDay()+6)%7,date:race,type:'WEDSTRIJD: '+(o.raceName||DNAME[key]),race:1,steps:[RUN({km:D>40?42.2:D>20?21.1:D,p:racePace})]});
+  }
+  out.sort((a,b)=>a.date-b.date);
+  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('; ');s.week=w;s.phase=phase}
+  weeks.push({w,start:wStart,phase,cut,km:Math.round(out.reduce((a,s)=>a+s.km,0)),s:out,Z});
+ }
+ // feasibility
+ const pred=rieg(t5c,5,D),need=(pred-o.goal)/pred,allow=Math.min(0.12,0.01+0.0035*N);
+ return {N,B,S,TP,weeks,Zg,Zc:zones(t5c),pred,need,allow,D,key,racePace,days,long};
+}
+
+/* ---- FIT ---- */
+const CT=[0x0000,0xCC01,0xD801,0x1400,0xF001,0x3C00,0x2800,0xE401,0xA001,0x6C00,0x7800,0xB401,0x5000,0x9C01,0x8801,0x4400];
+function fcrc(b,crc=0){for(const x of b){let t=CT[crc&0xF];crc=(crc>>4)&0x0FFF;crc=crc^t^CT[x&0xF];t=CT[crc&0xF];crc=(crc>>4)&0x0FFF;crc=crc^t^CT[(x>>4)&0xF]}return crc}
+function fitWorkout(name,steps,when){
+ const by=[],u8=v=>by.push(v&255),u16=v=>{u8(v);u8(v>>8)},u32=v=>{u16(v&0xFFFF);u16(v>>>16)},str=(s,n)=>{const e=new TextEncoder().encode(s);let k=0;for(;k<n-1&&k<e.length;k++)u8(e[k]);for(;k<n;k++)u8(0)};
+ const def=(lt,g,fs)=>{u8(0x40|lt);u8(0);u8(0);u16(g);u8(fs.length);for(const f of fs){u8(f[0]);u8(f[1]);u8(f[2])}};
+ def(0,0,[[0,1,0],[1,2,0x84],[2,2,0x84],[3,4,0x8C],[4,4,0x86]]);
+ u8(0);u8(5);u16(255);u16(0);u32((Math.random()*0xFFFFFFF)|1);u32(Math.floor(when/1000)-631065600);
+ const flat=[];
+ const sp=(p,w)=>[Math.round(1e6/(p+w)),Math.round(1e6/Math.max(60,p-w))];
+ const add=(st,idx)=>{const o={name:'',dt:5,dv:0xFFFFFFFF,tt:2,tv:0,lo:0xFFFFFFFF,hi:0xFFFFFFFF,int:0};
+  if(st.t=='wu'){o.int=2;o.name='Warm-up'}else if(st.t=='cd'){o.int=3;o.name='Cool down'}else if(st.isRec){o.int=4;o.name=st.m!=null?'Walk':'Easy jog'}else o.name=st.easy?'Easy':'Run';
+  if(st.km!=null){o.dt=1;o.dv=Math.round(st.km*100000)}else if(st.m!=null){o.dt=1;o.dv=Math.round(st.m*100)}else if(st.s!=null){o.dt=0;o.dv=st.s*1000}
+  if(st.p&&!st.isRec&&st.t!='wu'&&st.t!='cd'){o.tt=0;o.tv=0;[o.lo,o.hi]=sp(st.p,st.easy?15:5)}flat.push(o)};
+ for(const st of steps){if(st.rep){const s0=flat.length;add(st.work);add({...st.rec,isRec:1});flat.push({name:'',dt:6,dv:s0,tt:0xFF,tv:st.rep,lo:0xFFFFFFFF,hi:0xFFFFFFFF,int:0xFF})}else add(st)}
+ def(1,26,[[4,1,0],[6,2,0x84],[8,32,7]]);u8(1);u8(1);u16(flat.length);str(name,32);
+ def(2,27,[[254,2,0x84],[0,16,7],[1,1,0],[2,4,0x86],[3,1,0],[4,4,0x86],[5,4,0x86],[6,4,0x86],[7,1,0]]);
+ flat.forEach((o,i)=>{u8(2);u16(i);str(o.name,16);u8(o.dt);u32(o.dv);u8(o.tt);u32(o.tv);u32(o.lo);u32(o.hi);u8(o.int)});
+ const data=new Uint8Array(by),hdr=new Uint8Array(14),dv=new DataView(hdr.buffer);
+ hdr[0]=14;hdr[1]=0x20;dv.setUint16(2,2132,true);dv.setUint32(4,data.length,true);hdr.set([46,70,73,84],8);dv.setUint16(12,fcrc(hdr.subarray(0,12)),true);
+ const out=new Uint8Array(14+data.length+2);out.set(hdr);out.set(data,14);const c=fcrc(out.subarray(0,14+data.length));out[out.length-2]=c&255;out[out.length-1]=c>>8;return out;
+}
+/* ---- zip (store) ---- */
+const ZT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(const x of b)c=ZT[(c^x)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zip(files){const parts=[],cen=[];let off=0;const enc=new TextEncoder();
+ for(const f of files){const nm=enc.encode(f.name),c=crc32(f.data),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+  const ce=new DataView(new ArrayBuffer(46));ce.setUint32(0,0x02014b50,true);ce.setUint16(4,20,true);ce.setUint16(6,20,true);ce.setUint16(8,0x0800,true);ce.setUint32(16,c,true);ce.setUint32(20,f.data.length,true);ce.setUint32(24,f.data.length,true);ce.setUint16(28,nm.length,true);ce.setUint32(42,off,true);
+  parts.push(new Uint8Array(h.buffer),nm,f.data);cen.push(new Uint8Array(ce.buffer),nm);off+=30+nm.length+f.data.length}
+ const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ const all=[...parts,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}return out}
+
+/* ---- text exports ---- */
+const DOW=['ma','di','wo','do','vr','za','zo'];
+const PH={base:'Basis',spec:'Specifiek',taper:'Taper'};
+function toCSV(P){const q=v=>{v=String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const L=[['Week','Datum','Dag','Fase','Training','Omschrijving','km','Watch-tekst']];
+ for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],PH[w.phase]+(w.cut?' (herstel)':''),s.type,s.nl,String(s.km),s.en]);
+ return L.map(r=>r.map(q).join(',')).join('\r\n')}
+function toTSV(P){const L=[['Week','Datum','Dag','Training','Omschrijving','km','Watch-tekst']];for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],s.type,s.nl,String(s.km).replace('.',','),s.en]);return L.map(r=>r.join('\t')).join('\n')}
+function toICS(P,stamp){const e=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+ const fold=l=>{const o=[];while(l.length>60){o.push(l.slice(0,60));l=" "+l.slice(60)}o.push(l);return o.join('\r\n')};
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//schemagenerator//NL','CALSCALE:GREGORIAN','X-WR-CALNAME:Hardloopschema'];
+ for(const w of P.weeks)for(const s of w.s){const d=dkey(s.date).replace(/-/g,''),n=dkey(addD(s.date,1)).replace(/-/g,'');
+  L.push('BEGIN:VEVENT','UID:'+d+'-'+s.dow+'-'+w.w+'@schemagenerator','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+n,fold('SUMMARY:'+e(s.type+' · '+s.km+' km')),fold('DESCRIPTION:'+e(s.nl+'\n\nWatch: '+s.en)),'TRANSP:TRANSPARENT','END:VEVENT')}
+ L.push('END:VCALENDAR');return L.join('\r\n')}
+function toTXT(P){return P.weeks.flatMap(w=>w.s.map(s=>dkey(s.date)+' ('+DOW[s.dow]+') '+s.type+'\n'+s.en+'\n')).join('\n')}
+function fitZip(P,now){const files=[];for(const w of P.weeks)for(const s of w.s){const nm=`W${w.w} ${DOW[s.dow]} ${s.type}`.replace(/[^\w +\-:]/g,'').slice(0,31);
+ files.push({name:`${dkey(s.date)} W${String(w.w).padStart(2,'0')} ${s.type.replace(/[^\w +\-]/g,'').trim()}.fit`.replace(/\s+/g,' '),data:fitWorkout(nm,s.steps,now)})}return zip(files)}
+
+self.SG={DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
+}
+</script>
+
+<script>
+{
+const G=self.SG,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DL={ns:null};try{window.claude?.use?.('downloads')?.then(n=>{DL.ns=n;note()}).catch(()=>{})}catch(e){}
+const inClaude=!!window.claude;
+const DN=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+$('days').innerHTML=DN.map((n,i)=>`<label><input type="checkbox" id="d${i}" value="${i}" ${[1,3,6].includes(i)?'checked':''}>${n}</label>`).join('');
+$('longDay').innerHTML=DN.map((n,i)=>`<option value="${i}" ${i==6?'selected':''}>${['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'][i]}</option>`).join('');
+const today=new Date();
+$('start').value=G.dkey(G.addD(G.monday(today),7));
+let P=null,A=null,dirty=false;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+function note(){$('dlNote').textContent=DL.ns||!inClaude?'':'Downloaden kan in deze weergave niet. Gebruik "Kopieer als tabel" of de Kopieer-knoppen per training, of open de pagina in claude.ai.'}
+note();
+
+function readForm(){
+ const err=[];const refT=G.pt($('refTime').value),goal=G.pt($('goal').value),race=G.pdate($('race').value),start=G.pdate($('start').value);
+ if(!(refT>0))err.push('Vul een geldige tijd in bij je recente prestatie.');
+ if(!(goal>0))err.push('Vul een geldige doeltijd in.');
+ if(!race)err.push('Kies een wedstrijddatum.');if(!start)err.push('Kies een startdatum.');
+ const days=[...document.querySelectorAll('#days input:checked')].map(x=>+x.value);
+ if(err.length)throw new Error(err.join(' '));
+ const t5=G.rieg(refT,G.DIST[$('refDist').value],5);
+ return {dist:$('dist').value,goal,race,start,days,longDay:+$('longDay').value,t5,weeklyKm:+$('wkKm').value||0,longest:+$('longest').value||0,raceName:$('raceName').value.trim()};
+}
+function zoneRows(Zc,Zg){const r=[['Rustig',Zc.EL,Zc.EH,'Duurlopen, in- en uitlopen'],['Marathontempo',Zc.MP,Zg.MP,''],['Halve marathon',Zc.HMP,Zg.HMP,''],['Drempel',Zc.T,Zg.T,'Blokken van 2–4 km'],['Interval',Zc.I,Zg.I,'800 m – 1,2 km'],['Snelheid',Zc.R,Zg.R,'400 m, versnellingen']];
+ const mx=Math.max(...r.map(x=>x[1])),mn=Math.min(...r.map(x=>x[2]));
+ return r.map(([n,a,b,u])=>`<div class="zone"><b>${n}</b><span>${n=='Rustig'?G.mp(a)+'–'+G.mp(b):G.mp(a)+(a!=b?' → '+G.mp(b):'')}</span><div><div class="bar" style="width:${Math.round(30+70*(mx-a)/(mx-mn||1))}%"></div>${u?`<span class="note">${u}</span>`:''}</div></div>`).join('')}
+function render(){
+ const o=readForm();P=G.plan(o);
+ const goalName=G.DNAME[o.dist],peak=Math.max(...P.weeks.map(w=>w.km));
+ $('hTitle').textContent=P.N+' weken';
+ $('hKv').innerHTML=[[G.fmt(o.goal),'doel '+goalName],[P.days.length+' dagen','per week'],[peak+' km','piekweek'],[G.fmt(P.pred),'nu voorspeld']].map(([a,b])=>`<span><b>${esc(a)}</b>${esc(b)}</span>`).join('');
+ $('bars').innerHTML=P.weeks.map(w=>`<i class="${w.w==P.N?'r':w.cut||w.phase=='taper'?'c':''}" style="height:${Math.round(100*w.km/peak)}%" title="Week ${w.w}: ${w.km} km"></i>`).join('');
+ const need=P.need,lvl=need<=P.allow*0.6?0:need<=P.allow?1:2;
+ const v=$('verdict');v.className='verdict '+(lvl==2?'warn':'ok');
+ v.textContent=need<=0?'Je loopt dit doel nu al: overweeg een scherpere tijd.':['Realistisch doel.','Ambitieus maar haalbaar.','Erg ambitieus voor deze periode.'][lvl];
+ const adv=[`Op basis van je huidige niveau loop je nu ongeveer ${G.fmt(P.pred)} op de ${goalName}. Je doel ${G.fmt(o.goal)} vraagt ${Math.max(0,Math.round(need*1000)/10)}% verbetering in ${P.N} weken.`];
+ if(lvl==2)adv.push(`Een realistischer doel voor deze periode is ongeveer ${G.fmt(P.pred*(1-P.allow*0.8))}. Het schema gebruikt wel je eigen doel als eindtempo.`);
+ if(P.days.length==2)adv.push('Met 2 loopdagen is vooral een (halve) marathon krap. Voeg als het kan fietsen, zwemmen of schaatsen toe.');
+ else if(P.days.length==3&&o.dist>=21)adv.push('3 loopdagen is genoeg als je er 1–2 keer per week een andere duursport of krachttraining naast doet.');
+ if(A&&A.longPace&&A.longPace<P.Zc.EL-10)adv.push(`Je lange runs liep je de afgelopen weken gemiddeld op ${G.mp(A.longPace)}/km. Dat is te snel voor een duurloop: houd ${G.mp(P.Zc.EL)}–${G.mp(P.Zc.EH)}/km aan.`);
+ adv.push('Tempo\'s lopen per fase op van je huidige niveau naar je doelniveau. Upload na 8–10 weken een nieuwe Strava-export om bij te stellen.');
+ $('advice').innerHTML=adv.map(t=>`<p>${esc(t)}</p>`).join('');
+ $('zoneNote').textContent='Per km: nu → bij je doel.';
+ $('zones').innerHTML=zoneRows(P.Zc,P.Zg);
+ $('planTitle').textContent='Je schema: '+P.N+' weken naar '+(o.raceName||goalName);
+ const fd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
+ $('weeks').innerHTML=P.weeks.map(w=>`<details ${w.w<=2||w.w==P.N?'open':''}><summary><b>Week ${w.w}</b><span>${fd(w.start)}</span><span class="ph">${G.PH[w.phase]}${w.cut?' · herstel':''}</span><span class="km">${w.km} km</span></summary>
+ <div class="scroll"><table class="stack"><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'race':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td>${esc(s.type)}</td><td>${esc(s.nl)}</td><td class="n">${s.km}</td><td><button class="ghost" data-c="${w.w}-${i}">Kopieer</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
+ $('exTag').hidden=dirty;$('formErr').textContent='';
+ try{localStorage.setItem('sg-analysis',JSON.stringify(A))}catch(e){}
+}
+function go(){try{render()}catch(e){$('formErr').textContent=e.message}}
+$('go').addEventListener('click',()=>{dirty=true;go();document.getElementById('planTitle').scrollIntoView({behavior:'smooth'})});
+document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv')dirty=true});
+$('weeks').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b||!P)return;const[w,i]=b.dataset.c.split('-').map(Number);const s=P.weeks[w-1].s[i];
+ try{await navigator.clipboard.writeText(s.en);toast('Watch-tekst gekopieerd')}catch(x){toast('Kopiëren lukte niet')}});
+async function save(name,data){if(!P)return;
+ if(DL.ns){try{await DL.ns.save({filename:name,data});toast('Opgeslagen')}catch(e){if(e?.code!='declined')toast('Opslaan lukte niet')}return}
+ if(inClaude){toast('Downloaden kan hier niet');return}
+ const u=URL.createObjectURL(new Blob([data])),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+const base=()=>'hardloopschema-'+$('race').value;
+$('xCsv').addEventListener('click',()=>save(base()+'.csv','\ufeff'+G.toCSV(P)));
+$('xIcs').addEventListener('click',()=>{const n=new Date(),st=n.getUTCFullYear()+String(n.getUTCMonth()+1).padStart(2,'0')+String(n.getUTCDate()).padStart(2,'0')+'T'+String(n.getUTCHours()).padStart(2,'0')+String(n.getUTCMinutes()).padStart(2,'0')+'00Z';save(base()+'.ics',G.toICS(P,st))});
+$('xTxt').addEventListener('click',()=>save(base()+'-watch.txt',G.toTXT(P)));
+$('xFit').addEventListener('click',()=>save(base()+'-garmin-fit.zip',G.fitZip(P,Date.now())));
+$('cCsv').addEventListener('click',async()=>{if(!P)return;try{await navigator.clipboard.writeText(G.toTSV(P));toast('Tabel gekopieerd: plak in Numbers, Excel of Sheets')}catch(e){toast('Kopiëren lukte niet')}});
+
+function useAnalysis(a,src){A=a;const f=$('found');
+ const li=[`${a.n} hardloopactiviteiten gevonden${a.recent?'':' (geen in de laatste 8 weken: de nieuwste zijn gebruikt)'}`,`Gemiddeld ${a.weeklyKm} km per week, ${String(a.perWeek).replace('.',',')} runs per week`,`Langste run: ${String(a.longest).replace('.',',')} km`];
+ if(a.t5)li.push(`Beste prestatie, omgerekend naar 5 km: ${G.fmt(a.t5)}${a.best?` (uit een run van ${a.best.km.toFixed(1).replace('.',',')} km op ${a.best.d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})})`:''}`);
+ if(a.longPace)li.push(`Tempo lange runs (12 km+): ${G.mp(a.longPace)}/km`);
+ f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+ if(a.t5){$('refDist').value='5';$('refTime').value=G.fmt(a.t5)}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
+}
+function readFile(file){if(!file)return;const r=new FileReader();$('found').textContent='Bezig met lezen…';
+ r.onload=()=>{try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Uit je Strava-export:');dirty=true;go()}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+ r.onerror=()=>{$('found').innerHTML='<span class="err">Het bestand kon niet worden gelezen.</span>'};r.readAsText(file)}
+$('csv').addEventListener('change',e=>readFile(e.target.files[0]));
+const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
+try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:');dirty=true}}catch(e){}
+go();
+self.SGrender=go;
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))});self.SGrender?.()})</script>
+</body>
+</html>

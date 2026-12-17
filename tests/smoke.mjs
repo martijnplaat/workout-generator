@@ -1,0 +1,58 @@
+// Rooktest voor de schemalogica in index.html.
+// Draai met: node tests/smoke.mjs   (Node 18+; geen dependencies)
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const core = html.split('<script id="core">')[1].split('</script>')[0];
+globalThis.self = globalThis;
+new Function(core)();
+const G = globalThis.SG;
+
+// 1. Strava activities.csv inlezen (Engelse kolomnamen, dubbele Distance/Elapsed Time zoals in de echte export)
+const hdr = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Elapsed Time,Moving Time,Distance';
+const rows = [
+  ['1', '"Dec 15, 2026, 8:26:27 PM"', 'Interval', 'Run', '', '3800', '12.29', '177', '185', 'false', '3800', '3703', '12297.0'],
+  ['2', '"Dec 12, 2026, 10:00:00 AM"', 'Long', 'Run', '', '6500', '20.02', '', '296', 'false', '6500', '6480', '20020.0'],
+  ['3', '"Nov 9, 2026, 7:00:00 PM"', '5k', 'Run', '', '1400', '5.02', '', '73', 'false', '1400', '1393', '5020.0'],
+  ['4', '"Dec 3, 2026, 7:00:00 PM"', 'Skate', 'Ice Skate', '', '3600', '31.2', '', '', 'false', '3600', '3600', '31200.0'],
+];
+const a = G.analyze(hdr + '\n' + rows.map(r => r.join(',')).join('\n'), new Date(2026, 11, 17));
+assert.equal(a.n, 3, 'alleen hardloopactiviteiten tellen');
+assert.equal(a.longest, 20);
+assert.ok(a.t5 > 1350 && a.t5 < 1420, '5 km-equivalent rond 23 min');
+
+// 2. Schema voor elke afstand: juiste lengte, wedstrijd op de wedstrijddag, geen trainingen erna
+for (const [dist, goal] of [['5', 1320], ['10', 2700], ['21.1', 5940], ['42.2', 12600]]) {
+  for (const days of [[1, 6], [1, 3, 6], [0, 2, 4, 6], [0, 1, 2, 3, 4, 6]]) {
+    const race = new Date(2027, 9, 31);
+    const P = G.plan({ dist, goal, race, start: new Date(2027, 2, 1), days, longDay: 6, t5: a.t5, weeklyKm: 27, longest: 20 });
+    const all = P.weeks.flatMap(w => w.s);
+    const last = all[all.length - 1];
+    assert.ok(last.race, `laatste training is de wedstrijd (${dist}, ${days.length} dagen)`);
+    assert.equal(G.dkey(last.date), '2027-10-31');
+    assert.ok(all.every(s => s.date <= race));
+    assert.ok(all.every(s => s.km > 0 && s.en && s.nl));
+    const peak = Math.max(...P.weeks.map(w => w.km));
+    assert.ok(peak < 120, 'piekvolume blijft redelijk');
+  }
+}
+
+// 3. FIT-bestand: header, CRC en workoutstappen
+const P = G.plan({ dist: '42.2', goal: 12600, race: new Date(2027, 9, 31), start: new Date(2026, 11, 21), days: [1, 3, 6], longDay: 6, t5: a.t5, weeklyKm: 27, longest: 20 });
+const s = P.weeks[0].s[0];
+const fit = G.fitWorkout('test', s.steps, Date.UTC(2026, 11, 17));
+assert.equal(fit[0], 14);
+assert.equal(String.fromCharCode(...fit.slice(8, 12)), '.FIT');
+const dataLen = new DataView(fit.buffer).getUint32(4, true);
+assert.equal(fit.length, 14 + dataLen + 2);
+
+// 4. Zip met een FIT-bestand per training
+const zip = G.fitZip(P, Date.UTC(2026, 11, 17));
+assert.equal(new DataView(zip.buffer).getUint32(0, true), 0x04034b50);
+
+// 5. ICS en CSV
+assert.match(G.toICS(P, '20261217T000000Z'), /BEGIN:VEVENT[\s\S]*DTSTART;VALUE=DATE:20271031/);
+assert.equal(G.toCSV(P).split('\r\n').length, P.weeks.flatMap(w => w.s).length + 1);
+
+console.log(`ok: ${P.N} weken, ${P.weeks.flatMap(w => w.s).length} trainingen, piek ${Math.max(...P.weeks.map(w => w.km))} km/week`);
