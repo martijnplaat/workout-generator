@@ -10,7 +10,7 @@ Alles draait in de browser: er gaat geen data naar een server, en er is geen bui
 2. **Je niveau:** upload `activities.csv` uit je Strava-export, of vul een recente wedstrijdtijd, je kilometers per week en je langste run in.
    - Strava-export: strava.com → Instellingen → Mijn account → *Je account downloaden of verwijderen* → *Archief aanvragen*. Upload de zip direct (de pagina haalt er alleen `activities.csv` uit, zonder de rest te lezen) of alleen `activities.csv`. Op een iPhone: open strava.com in Safari en kies via aA "Desktopwebsite"; de zip uit de mail komt in Bestanden → Downloads (via Chrome: Downloads → Chrome).
    - **Tip:** dit kan helemaal op je telefoon: download het archief via de link in de mail en kies de zip direct in de generator, zonder uitpakken.
-3. **Je doel:** afstand, doeltijd, wedstrijddatum, startdatum en je loopdagen (2 tot 6 per week).
+3. **Je doel:** kies een wedstrijd uit de lijst met Nederlandse wedstrijden in 2027 (vult afstand, datum en naam in en stelt een doeltijd voor op basis van je niveau), of vul het zelf in. Daarna je loopdagen (2 tot 6 per week). De lijst staat als `RACES` in `index.html` en is in december 2026 gecontroleerd.
 4. Klik op **Maak mijn schema**.
 
 ## Exports
