@@ -61,6 +61,21 @@ label small,.note{font-weight:400;color:var(--mute);font-size:14px}
 </header>
 
 <style>
+.nav{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;gap:4px;padding:6px max(5vw,16px)}
+.nav button{flex:1;background:none;color:var(--ink);border:0;border-radius:6px;font-weight:600;min-height:44px;padding:0 8px}
+.nav button.on{background:var(--tar);color:#fff}
+html{scroll-padding-top:64px}
+@media(max-width:760px){
+ .nav .wrap{padding:6px 8px;gap:2px}.nav button{padding:0 4px;font-size:15px}
+ html{scroll-padding-top:60px}
+}
+</style>
+<nav class="nav" aria-label="Onderdelen"><div class="wrap">
+ <button data-go="s-niveau">Niveau</button><button data-go="s-doel">Doel</button><button data-go="s-haalbaar">Haalbaar</button><button data-go="s-schema">Schema</button>
+</div></nav>
+
+<style>
 .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
 .box{background:var(--card);border-radius:10px;padding:clamp(16px,2.5vw,28px)}
 .box h2{margin-bottom:6px}
@@ -87,7 +102,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
 </style>
 <section class="band">
 <div class="wrap steps">
- <div class="box">
+ <div class="box" id="s-niveau">
   <h2>1. Je huidige niveau</h2>
   <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend en alleen in jouw browser onthouden. Niemand anders ziet je gegevens.</p>
   <div class="drop" id="drop">
@@ -115,7 +130,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   </div>
  </div>
 
- <div class="box">
+ <div class="box" id="s-doel">
   <h2>2. Je doel</h2>
   <details id="raceBox" open><summary style="cursor:pointer;font-weight:600;margin-top:6px">Kies een wedstrijd in Nederland <span class="note">(of vul het zelf in)</span></summary>
    <div class="races" id="races"></div>
@@ -148,9 +163,9 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
 .zone{display:grid;grid-template-columns:7.5em 5.5em minmax(0,1fr);gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .zone b{font-family:"Barlow Condensed",sans-serif;font-size:20px}
 .zone .bar{height:10px;border-radius:5px;background:var(--tar)}
-@media(max-width:760px){.adv{grid-template-columns:1fr}}
+@media(max-width:760px){.adv{grid-template-columns:1fr}.zone{grid-template-columns:minmax(0,1fr) auto}.zone>div{grid-column:1/-1}.zone span{white-space:nowrap}}
 </style>
-<section class="band" style="background:var(--card)">
+<section class="band" id="s-haalbaar" style="background:var(--card)">
 <div class="wrap adv">
  <div>
   <h2>Haalbaarheid</h2>
@@ -197,7 +212,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 .watch ol{padding-left:1.2em}
 @media(max-width:860px){.watch{grid-template-columns:1fr}}
 </style>
-<section class="band">
+<section class="band" id="s-schema">
 <div class="wrap">
  <h2 id="planTitle">Je schema</h2>
  <div class="exp">
@@ -521,7 +536,7 @@ function render(){
  const need=P.need,lvl=need<=P.allow*0.6?0:need<=P.allow?1:2;
  const v=$('verdict');v.className='verdict '+(lvl==2?'warn':'ok');
  v.textContent=need<=0?'Je loopt dit doel nu al: overweeg een scherpere tijd.':['Realistisch doel.','Ambitieus maar haalbaar.','Erg ambitieus voor deze periode.'][lvl];
- const adv=[A?`Gebaseerd op je Strava-export (${A.n} runs). Je kunt de waarden bij stap 1 nog aanpassen.`:'Gebaseerd op je eigen invoer bij stap 1 (nog geen Strava-export ingelezen).',`Op basis van je huidige niveau loop je nu ongeveer ${G.fmt(P.pred)} op de ${goalName}. Je doel ${G.fmt(o.goal)} vraagt ${Math.max(0,Math.round(need*1000)/10)}% verbetering in ${P.N} weken.`];
+ const adv=[A?`Gebaseerd op je Strava-export (${A.n} runs). Je kunt de waarden bij stap 1 nog aanpassen.`:'Gebaseerd op je eigen invoer bij stap 1 (nog geen Strava-export ingelezen).',`Op basis van je huidige niveau loop je nu ongeveer ${G.fmt(P.pred)} op de ${goalName}. Je doel ${G.fmt(o.goal)} vraagt ${String(Math.max(0,Math.round(need*1000)/10)).replace('.',',')}% verbetering in ${P.N} weken.`];
  if(lvl==2)adv.push(`Een realistischer doel voor deze periode is ongeveer ${G.fmt(P.pred*(1-P.allow*0.8))}. Het schema gebruikt wel je eigen doel als eindtempo.`);
  if(P.days.length==2)adv.push('Met 2 loopdagen is vooral een (halve) marathon krap. Voeg als het kan fietsen, zwemmen of schaatsen toe.');
  else if(P.days.length==3&&o.dist>=21)adv.push('3 loopdagen is genoeg als je er 1–2 keer per week een andere duursport of krachttraining naast doet.');
@@ -580,6 +595,11 @@ try{const v=JSON.parse(localStorage.getItem(FK)||'null');if(v){FIDS.forEach(i=>{
 $('reset').addEventListener('click',()=>{try{localStorage.removeItem(FK);localStorage.removeItem('sg-analysis')}catch(e){}location.reload()});
 try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:',restored);dirty=true}}catch(e){}
 go();
+document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b)$(b.dataset.go).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+{const ids=['s-niveau','s-doel','s-haalbaar','s-schema'],btn=id=>document.querySelector(`.nav button[data-go="${id}"]`);
+ const mark=()=>{const y=innerHeight*0.35;let cur=ids[0];for(const id of ids){const r=$(id).getBoundingClientRect();if(r.top<=y)cur=id}
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=ids[3];ids.forEach(i=>{btn(i).classList.toggle('on',i==cur);btn(i).setAttribute('aria-current',i==cur?'true':'false')})};
+ addEventListener('scroll',mark,{passive:true});addEventListener('resize',mark);mark()}
 self.SGrender=go;
 }
 </script>

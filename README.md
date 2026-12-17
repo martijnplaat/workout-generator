@@ -13,6 +13,10 @@ Alles draait in de browser: er gaat geen data naar een server, en er is geen bui
 3. **Je doel:** kies een wedstrijd uit de lijst met Nederlandse wedstrijden in 2027 (vult afstand, datum en naam in en stelt een doeltijd voor op basis van je niveau), of vul het zelf in. Daarna je loopdagen (2 tot 6 per week). De lijst staat als `RACES` in `index.html` en is in december 2026 gecontroleerd.
 4. Klik op **Maak mijn schema**.
 
+## Navigatie
+
+Een balk bovenaan (blijft staan bij scrollen) met **Niveau**, **Doel**, **Haalbaar** en **Schema**; het onderdeel waar je bent licht op. Op mobiel staan de trainingen als kaartjes.
+
 ## Exports
 
 | Export | Voor |
