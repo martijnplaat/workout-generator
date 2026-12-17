@@ -16,9 +16,9 @@ Alles draait in de browser: er gaat geen data naar een server, en er is geen bui
 
 | Export | Voor |
 | --- | --- |
-| Watch-tekst per training (Kopieer-knop) | Plakken in Workout Writer, die de training via WorkoutKit naar de Workout-app op de Apple Watch stuurt |
-| Garmin FIT-workouts (.zip) | Uitpakken en de `.fit`-bestanden in `GARMIN/NewFiles` op je horloge zetten (USB). Ook te importeren in apps als Watchletic |
-| Agenda (.ics) | Elke training als afspraak, met beschrijving en Watch-tekst |
+| Titel + Watch-tekst per training (Kopieer-knoppen) | Titel (bijv. `W12 Di · 6×800 m`) als naam van de workout, de tekst als stappen, in Workout Writer, die de training via WorkoutKit naar de Workout-app op de Apple Watch stuurt |
+| Garmin FIT-workouts (.zip) | Uitpakken en de `.fit`-bestanden (met dezelfde titel als naam) in `GARMIN/NewFiles` op je horloge zetten (USB). Ook te importeren in apps als Watchletic |
+| Agenda (.ics) | Elke training als afspraak met de titel, de beschrijving en de Watch-tekst |
 | CSV / Kopieer als tabel | Spreadsheet (Numbers, Excel, Google Sheets) |
 
 ## Hosten met GitHub Pages

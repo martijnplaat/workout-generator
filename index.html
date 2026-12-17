@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hardloopschema-generator</title>
-<meta name="claude:search" content="Een hardloopschema-generator die van je Strava-export of je eigen invoer een persoonlijk trainingsschema maakt voor 5 km tot marathon. Je kiest doel, wedstrijddatum en het aantal looptdagen per week en krijgt per week intervallen, tempolopen en duurlopen met tempozones. Exporteer naar Apple Watch-tekst, Garmin FIT-workouts, CSV en agenda (.ics). Lijkt op een trainingsplanner of marathonschema-app.">
+<meta name="claude:search" content="Een hardloopschema-generator die van je Strava-export of je eigen invoer een persoonlijk trainingsschema maakt voor 5 km tot marathon. Je kiest doel, wedstrijddatum en het aantal loopdagen per week en krijgt per week intervallen, tempolopen en duurlopen met tempozones en een korte titel per training. Exporteer naar Apple Watch-tekst, Garmin FIT-workouts, CSV en agenda (.ics). Lijkt op een trainingsplanner of marathonschema-app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -188,7 +188,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
  <div class="watch">
   <div class="box"><h3>Apple Watch</h3>
    <ol><li>Installeer Workout Writer (of een vergelijkbare app) op de iPhone die aan je Watch gekoppeld is.</li>
-   <li>Tik bij een training op "Kopieer" en plak de tekst in de app.</li>
+   <li>Tik bij een training op "Titel" en plak die als naam van de workout. Tik daarna op "Training" en plak de stappen.</li>
    <li>Stuur hem naar je Watch: je vindt hem in de Workout-app onder Hardlopen buiten.</li></ol>
    <p class="note">Apps als Watchletic kunnen ook de FIT-bestanden uit de zip importeren.</p></div>
   <div class="box"><h3>Garmin</h3>
@@ -272,6 +272,20 @@ function stepTxt(st,nl){
 }
 const kmOf=(st,E0)=>st.rep?st.rep*(kmOf(st.work,E0)+(st.rec.m!=null?st.rec.m/1000:st.rec.s/(E0*1.1))):st.km!=null?st.km:st.m!=null?st.m/1000:st.s/st.p;
 
+const nk=x=>String(Math.round(x*10)/10).replace('.',',');
+function title(s,w){
+ const pre='W'+String(w).padStart(2,'0')+' '+['Ma','Di','Wo','Do','Vr','Za','Zo'][s.dow]+' · ';
+ const st=s.steps,r=st.find(x=>x.rep),main=st.find(x=>x.t=='run'&&!x.easy),ez=st.find(x=>x.easy);
+ const dl=o=>o.m!=null?(o.m<1000?o.m+' m':nk(o.m/1000)+' km'):o.s!=null?(o.s%60?o.s+' s':o.s/60+"'"):nk(o.km)+' km';
+ let b;
+ if(s.race)b='Race '+nk(main.km)+' km';
+ else if(r&&r.work.m==100)b='Rustig '+nk(ez.km)+' km + '+r.rep+'×100';
+ else if(r)b=(s.type=='Fartlek'?'Fartlek ':s.type=='Drempeltraining'?'Drempel ':'')+r.rep+'×'+dl(r.work);
+ else if(main&&ez)b='Duur '+nk(s.km)+' km + '+nk(main.km)+' tempo';
+ else if(main)b=({'Marathontempo':'MP ','Tempoloop':'Tempo ','Halve-marathontempo':'HM-tempo ','Kort wedstrijdtempo':'Wedstrijdtempo '}[s.type]||'Tempo ')+nk(main.km)+' km';
+ else b=(s.type.startsWith('Lange')?'Duur ':'Rustig ')+nk(ez.km)+' km';
+ return pre+b;
+}
 function plan(o){
  const D=DIST[o.dist],key=o.dist,racePace=Math.floor(o.goal/D);
  const t5g=rieg(o.goal,D,5),t5c=o.t5||t5g*1.06;
@@ -339,7 +353,7 @@ function plan(o){
    out.push({dow:(race.getDay()+6)%7,date:race,type:'WEDSTRIJD: '+(o.raceName||DNAME[key]),race:1,steps:[RUN({km:D>40?42.2:D>20?21.1:D,p:racePace})]});
   }
   out.sort((a,b)=>a.date-b.date);
-  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('; ');s.week=w;s.phase=phase}
+  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('; ');s.week=w;s.phase=phase;s.title=title(s,w)}
   weeks.push({w,start:wStart,phase,cut,km:Math.round(out.reduce((a,s)=>a+s.km,0)),s:out,Z});
  }
  // feasibility
@@ -351,7 +365,7 @@ function plan(o){
 const CT=[0x0000,0xCC01,0xD801,0x1400,0xF001,0x3C00,0x2800,0xE401,0xA001,0x6C00,0x7800,0xB401,0x5000,0x9C01,0x8801,0x4400];
 function fcrc(b,crc=0){for(const x of b){let t=CT[crc&0xF];crc=(crc>>4)&0x0FFF;crc=crc^t^CT[x&0xF];t=CT[crc&0xF];crc=(crc>>4)&0x0FFF;crc=crc^t^CT[(x>>4)&0xF]}return crc}
 function fitWorkout(name,steps,when){
- const by=[],u8=v=>by.push(v&255),u16=v=>{u8(v);u8(v>>8)},u32=v=>{u16(v&0xFFFF);u16(v>>>16)},str=(s,n)=>{const e=new TextEncoder().encode(s);let k=0;for(;k<n-1&&k<e.length;k++)u8(e[k]);for(;k<n;k++)u8(0)};
+ const by=[],u8=v=>by.push(v&255),u16=v=>{u8(v);u8(v>>8)},u32=v=>{u16(v&0xFFFF);u16(v>>>16)},str=(s,n)=>{let e=new TextEncoder().encode(s);if(e.length>n-1){let c=n-1;while(c>0&&(e[c]&0xC0)==0x80)c--;e=e.subarray(0,c)}let k=0;for(;k<n-1&&k<e.length;k++)u8(e[k]);for(;k<n;k++)u8(0)};
  const def=(lt,g,fs)=>{u8(0x40|lt);u8(0);u8(0);u16(g);u8(fs.length);for(const f of fs){u8(f[0]);u8(f[1]);u8(f[2])}};
  def(0,0,[[0,1,0],[1,2,0x84],[2,2,0x84],[3,4,0x8C],[4,4,0x86]]);
  u8(0);u8(5);u16(255);u16(0);u32((Math.random()*0xFFFFFFF)|1);u32(Math.floor(when/1000)-631065600);
@@ -384,18 +398,18 @@ function zip(files){const parts=[],cen=[];let off=0;const enc=new TextEncoder();
 const DOW=['ma','di','wo','do','vr','za','zo'];
 const PH={base:'Basis',spec:'Specifiek',taper:'Taper'};
 function toCSV(P){const q=v=>{v=String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const L=[['Week','Datum','Dag','Fase','Training','Omschrijving','km','Watch-tekst']];
- for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],PH[w.phase]+(w.cut?' (herstel)':''),s.type,s.nl,String(s.km),s.en]);
+ const L=[['Week','Datum','Dag','Fase','Titel','Training','Omschrijving','km','Watch-tekst']];
+ for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],PH[w.phase]+(w.cut?' (herstel)':''),s.title,s.type,s.nl,String(s.km),s.en]);
  return L.map(r=>r.map(q).join(',')).join('\r\n')}
-function toTSV(P){const L=[['Week','Datum','Dag','Training','Omschrijving','km','Watch-tekst']];for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],s.type,s.nl,String(s.km).replace('.',','),s.en]);return L.map(r=>r.join('\t')).join('\n')}
+function toTSV(P){const L=[['Week','Datum','Dag','Titel','Training','Omschrijving','km','Watch-tekst']];for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],s.title,s.type,s.nl,String(s.km).replace('.',','),s.en]);return L.map(r=>r.join('\t')).join('\n')}
 function toICS(P,stamp){const e=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
  const fold=l=>{const o=[];while(l.length>60){o.push(l.slice(0,60));l=" "+l.slice(60)}o.push(l);return o.join('\r\n')};
  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//schemagenerator//NL','CALSCALE:GREGORIAN','X-WR-CALNAME:Hardloopschema'];
  for(const w of P.weeks)for(const s of w.s){const d=dkey(s.date).replace(/-/g,''),n=dkey(addD(s.date,1)).replace(/-/g,'');
-  L.push('BEGIN:VEVENT','UID:'+d+'-'+s.dow+'-'+w.w+'@schemagenerator','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+n,fold('SUMMARY:'+e(s.type+' · '+s.km+' km')),fold('DESCRIPTION:'+e(s.nl+'\n\nWatch: '+s.en)),'TRANSP:TRANSPARENT','END:VEVENT')}
+  L.push('BEGIN:VEVENT','UID:'+d+'-'+s.dow+'-'+w.w+'@schemagenerator','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+n,fold('SUMMARY:'+e(s.title)),fold('DESCRIPTION:'+e(s.nl+'\n\nWatch: '+s.en)),'TRANSP:TRANSPARENT','END:VEVENT')}
  L.push('END:VCALENDAR');return L.join('\r\n')}
-function toTXT(P){return P.weeks.flatMap(w=>w.s.map(s=>dkey(s.date)+' ('+DOW[s.dow]+') '+s.type+'\n'+s.en+'\n')).join('\n')}
-function fitZip(P,now){const files=[];for(const w of P.weeks)for(const s of w.s){const nm=`W${w.w} ${DOW[s.dow]} ${s.type}`.replace(/[^\w +\-:]/g,'').slice(0,31);
+function toTXT(P){return P.weeks.flatMap(w=>w.s.map(s=>dkey(s.date)+'\n'+s.title+'\n'+s.en+'\n')).join('\n')}
+function fitZip(P,now){const files=[];for(const w of P.weeks)for(const s of w.s){const nm=s.title;
  files.push({name:`${dkey(s.date)} W${String(w.w).padStart(2,'0')} ${s.type.replace(/[^\w +\-]/g,'').trim()}.fit`.replace(/\s+/g,' '),data:fitWorkout(nm,s.steps,now)})}return zip(files)}
 
 self.SG={DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
@@ -451,15 +465,15 @@ function render(){
  $('planTitle').textContent='Je schema: '+P.N+' weken naar '+(o.raceName||goalName);
  const fd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
  $('weeks').innerHTML=P.weeks.map(w=>`<details ${w.w<=2||w.w==P.N?'open':''}><summary><b>Week ${w.w}</b><span>${fd(w.start)}</span><span class="ph">${G.PH[w.phase]}${w.cut?' · herstel':''}</span><span class="km">${w.km} km</span></summary>
- <div class="scroll"><table class="stack"><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'race':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td>${esc(s.type)}</td><td>${esc(s.nl)}</td><td class="n">${s.km}</td><td><button class="ghost" data-c="${w.w}-${i}">Kopieer</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
+ <div class="scroll"><table class="stack"><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Kopieer voor Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'race':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td><b>${esc(s.title.split(' · ')[1])}</b><br><span class="note">${esc(s.type)}</span></td><td>${esc(s.nl)}</td><td class="n">${s.km}</td><td class="n"><button class="ghost" data-c="${w.w}-${i}-t">Titel</button> <button class="ghost" data-c="${w.w}-${i}-x">Training</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
  $('exTag').hidden=dirty;$('formErr').textContent='';
  try{localStorage.setItem('sg-analysis',JSON.stringify(A))}catch(e){}
 }
 function go(){try{render()}catch(e){$('formErr').textContent=e.message}}
 $('go').addEventListener('click',()=>{dirty=true;go();document.getElementById('planTitle').scrollIntoView({behavior:'smooth'})});
 document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv')dirty=true});
-$('weeks').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b||!P)return;const[w,i]=b.dataset.c.split('-').map(Number);const s=P.weeks[w-1].s[i];
- try{await navigator.clipboard.writeText(s.en);toast('Watch-tekst gekopieerd')}catch(x){toast('Kopiëren lukte niet')}});
+$('weeks').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b||!P)return;const[w,i,k]=b.dataset.c.split('-');const s=P.weeks[+w-1].s[+i];
+ try{await navigator.clipboard.writeText(k=='t'?s.title:s.en);toast(k=='t'?'Titel gekopieerd':'Training gekopieerd')}catch(x){toast('Kopiëren lukte niet')}});
 async function save(name,data){if(!P)return;
  if(DL.ns){try{await DL.ns.save({filename:name,data});toast('Opgeslagen')}catch(e){if(e?.code!='declined')toast('Opslaan lukte niet')}return}
  if(inClaude){toast('Downloaden kan hier niet');return}

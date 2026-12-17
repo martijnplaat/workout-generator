@@ -56,3 +56,9 @@ assert.match(G.toICS(P, '20261217T000000Z'), /BEGIN:VEVENT[\s\S]*DTSTART;VALUE=D
 assert.equal(G.toCSV(P).split('\r\n').length, P.weeks.flatMap(w => w.s).length + 1);
 
 console.log(`ok: ${P.N} weken, ${P.weeks.flatMap(w => w.s).length} trainingen, piek ${Math.max(...P.weeks.map(w => w.km))} km/week`);
+
+// 6. Titels: uniek per training, kort genoeg voor een horloge
+const titles = P.weeks.flatMap(w => w.s.map(s => s.title));
+assert.equal(new Set(titles).size, titles.length, 'titels zijn uniek');
+assert.ok(titles.every(t => /^W\d{2} (Ma|Di|Wo|Do|Vr|Za|Zo) · /.test(t) && t.length <= 32), 'titels hebben het vaste formaat');
+console.log(titles.slice(0, 3).join(' | '), '…', titles.slice(-3).join(' | '));
