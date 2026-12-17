@@ -353,7 +353,7 @@ function plan(o){
    out.push({dow:(race.getDay()+6)%7,date:race,type:'WEDSTRIJD: '+(o.raceName||DNAME[key]),race:1,steps:[RUN({km:D>40?42.2:D>20?21.1:D,p:racePace})]});
   }
   out.sort((a,b)=>a.date-b.date);
-  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('; ');s.week=w;s.phase=phase;s.title=title(s,w)}
+  for(const s of out){s.km=Math.round(s.steps.reduce((a,x)=>a+kmOf(x,Z.E),0)*10)/10;s.nl=s.steps.map(x=>stepTxt(x,1)).join(', ');s.en=s.steps.map(x=>stepTxt(x,0)).join('\n');s.week=w;s.phase=phase;s.title=title(s,w)}
   weeks.push({w,start:wStart,phase,cut,km:Math.round(out.reduce((a,s)=>a+s.km,0)),s:out,Z});
  }
  // feasibility
@@ -401,7 +401,7 @@ function toCSV(P){const q=v=>{v=String(v);return /[",\n;]/.test(v)?'"'+v.replace
  const L=[['Week','Datum','Dag','Fase','Titel','Training','Omschrijving','km','Watch-tekst']];
  for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],PH[w.phase]+(w.cut?' (herstel)':''),s.title,s.type,s.nl,String(s.km),s.en]);
  return L.map(r=>r.map(q).join(',')).join('\r\n')}
-function toTSV(P){const L=[['Week','Datum','Dag','Titel','Training','Omschrijving','km','Watch-tekst']];for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],s.title,s.type,s.nl,String(s.km).replace('.',','),s.en]);return L.map(r=>r.join('\t')).join('\n')}
+function toTSV(P){const L=[['Week','Datum','Dag','Titel','Training','Omschrijving','km','Watch-tekst']];for(const w of P.weeks)for(const s of w.s)L.push([w.w,dkey(s.date),DOW[s.dow],s.title,s.type,s.nl,String(s.km).replace('.',','),s.en.replace(/\n/g,' / ')]);return L.map(r=>r.join('\t')).join('\n')}
 function toICS(P,stamp){const e=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
  const fold=l=>{const o=[];while(l.length>60){o.push(l.slice(0,60));l=" "+l.slice(60)}o.push(l);return o.join('\r\n')};
  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//schemagenerator//NL','CALSCALE:GREGORIAN','X-WR-CALNAME:Hardloopschema'];
