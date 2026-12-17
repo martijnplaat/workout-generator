@@ -62,3 +62,18 @@ const titles = P.weeks.flatMap(w => w.s.map(s => s.title));
 assert.equal(new Set(titles).size, titles.length, 'titels zijn uniek');
 assert.ok(titles.every(t => /^W\d{2} (Ma|Di|Wo|Do|Vr|Za|Zo) · /.test(t) && t.length <= 32), 'titels hebben het vaste formaat');
 console.log(titles.slice(0, 3).join(' | '), '…', titles.slice(-3).join(' | '));
+
+// 7. Strava-zip direct inlezen (hier een zip zonder compressie, gemaakt met de eigen zip-writer)
+const csvText = hdr + '\n' + rows.map(r => r.join(',')).join('\n');
+const enc = new TextEncoder();
+const zipBytes = (() => { // minimale zip (store) met export_1/activities.csv
+  const name = enc.encode('export_1/activities.csv'), data = enc.encode(csvText);
+  const crc = (() => { let c = ~0; for (const b of data) { c ^= b; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1 } return ~c >>> 0 })();
+  const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+  const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+  const cdOff = 30 + name.length + data.length, cdSize = 46 + name.length;
+  const ed = new DataView(new ArrayBuffer(22)); ed.setUint32(0, 0x06054b50, true); ed.setUint16(8, 1, true); ed.setUint16(10, 1, true); ed.setUint32(12, cdSize, true); ed.setUint32(16, cdOff, true);
+  return new Blob([lh.buffer, name, data, ch.buffer, name, ed.buffer]);
+})();
+const fromZip = await G.csvFromZip(zipBytes);
+assert.equal(G.analyze(fromZip, new Date(2026, 11, 17)).n, 3, 'zip levert dezelfde runs');

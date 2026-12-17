@@ -85,15 +85,15 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   <h2>1. Je huidige niveau</h2>
   <p class="note" style="margin:0">Je bestand blijft op je eigen apparaat: alles wordt in je browser berekend en alleen in jouw browser onthouden. Niemand anders ziet je gegevens.</p>
   <div class="drop" id="drop">
-   <label for="csv">Kies of sleep hier je activities.csv uit de Strava-export</label>
-   <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:8px">
+   <label for="csv">Kies of sleep hier je Strava-export: de zip of activities.csv</label>
+   <input type="file" id="csv" accept=".csv,.zip,text/csv,application/zip" style="margin-top:8px">
   </div>
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Hoe krijg ik activities.csv?</summary>
    <ol class="how">
-    <li>Log in op strava.com (op de website, niet in de app).</li>
+    <li>Log in op strava.com in je browser, niet in de app. Op een iPhone: kies in Safari via de aA-knop "Desktopwebsite".</li>
     <li>Ga naar Instellingen → Mijn account → "Je account downloaden of verwijderen" → Aan de slag.</li>
-    <li>Kies "Archief aanvragen". Je krijgt binnen een paar uur een mail met een zip.</li>
-    <li>Pak de zip uit en upload hier alleen het bestand activities.csv.</li>
+    <li>Kies "Archief aanvragen". Je krijgt een mail met een link naar een zip. Op je telefoon komt die in Bestanden → Downloads.</li>
+    <li>Upload de zip hier direct (uitpakken hoeft niet), of alleen het bestand activities.csv.</li>
    </ol>
   </details>
   <div class="found" id="found" aria-live="polite">Nog geen Strava-export ingelezen. Het schema gebruikt de waarden hieronder.</div>
@@ -417,7 +417,28 @@ function toTXT(P){return P.weeks.flatMap(w=>w.s.map(s=>dkey(s.date)+'\n'+s.title
 function fitZip(P,now){const files=[];for(const w of P.weeks)for(const s of w.s){const nm=s.title;
  files.push({name:`${dkey(s.date)} W${String(w.w).padStart(2,'0')} ${s.type.replace(/[^\w +\-]/g,'').trim()}.fit`.replace(/\s+/g,' '),data:fitWorkout(nm,s.steps,now)})}return zip(files)}
 
-self.SG={DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
+/* ---- activities.csv uit een (grote) Strava-zip halen: leest alleen de centrale map en dat ene bestand ---- */
+async function csvFromZip(f){
+ const buf=async(a,b)=>new DataView(await f.slice(a,b).arrayBuffer());
+ const tail=Math.min(f.size,66000),T=await buf(f.size-tail,f.size);let e=-1;
+ for(let i=tail-22;i>=0;i--)if(T.getUint32(i,true)==0x06054b50){e=i;break}
+ if(e<0)throw new Error('Dit zip-bestand kon niet worden gelezen.');
+ let cdSize=T.getUint32(e+12,true),cdOff=T.getUint32(e+16,true);
+ if(cdOff==0xFFFFFFFF&&e>=20&&T.getUint32(e-20,true)==0x07064b50){const z=Number(T.getBigUint64(e-20+8,true)),Z=await buf(z,z+56);cdSize=Number(Z.getBigUint64(40,true));cdOff=Number(Z.getBigUint64(48,true))}
+ const C=await buf(cdOff,cdOff+cdSize),dec=new TextDecoder();let p=0,hit=null;
+ while(p+46<=C.byteLength&&C.getUint32(p,true)==0x02014b50){
+  const m=C.getUint16(p+10,true);let cs=C.getUint32(p+20,true),lo=C.getUint32(p+42,true);const nl=C.getUint16(p+28,true),xl=C.getUint16(p+30,true),cl=C.getUint16(p+32,true);
+  const name=dec.decode(new Uint8Array(C.buffer,C.byteOffset+p+46,nl));
+  if(/(^|\/)activities\.csv$/i.test(name)){let q=p+46+nl;const us=C.getUint32(p+24,true);while(q<p+46+nl+xl){const id=C.getUint16(q,true),sz=C.getUint16(q+2,true);if(id==1){let r=q+4;if(us==0xFFFFFFFF)r+=8;if(cs==0xFFFFFFFF){cs=Number(C.getBigUint64(r,true));r+=8}if(lo==0xFFFFFFFF)lo=Number(C.getBigUint64(r,true))}q+=4+sz}
+   if(!hit||name.length<hit.name.length)hit={name,m,cs,lo}}
+  p+=46+nl+xl+cl}
+ if(!hit)throw new Error('Geen activities.csv gevonden in deze zip. Is dit de Strava-export?');
+ const L=await buf(hit.lo,hit.lo+30),start=hit.lo+30+L.getUint16(26,true)+L.getUint16(28,true),blob=f.slice(start,start+hit.cs);
+ if(hit.m==0)return await blob.text();
+ if(hit.m!=8||typeof DecompressionStream=='undefined')throw new Error('Deze zip kan je browser niet uitpakken. Pak hem uit en upload activities.csv.');
+ return await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+self.SG={csvFromZip,DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
 }
 </script>
 
@@ -498,9 +519,10 @@ function useAnalysis(a,src){A=a;$('clr').hidden=false;const f=$('found');
  f.classList.add('ok');f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
  if(a.t5){$('refDist').value='5';const t=Math.round(a.t5);$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0')}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
 }
-function readFile(file){if(!file)return;const r=new FileReader();$('found').textContent='Bezig met lezen…';
- r.onload=()=>{$('found').classList.remove('ok');try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Ingelezen uit '+file.name+':');dirty=true;go();toast('Strava-export ingelezen');$('found').scrollIntoView({block:'nearest'})}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
- r.onerror=()=>{$('found').innerHTML='<span class="err">Het bestand kon niet worden gelezen.</span>'};r.readAsText(file)}
+async function readFile(file){if(!file)return;const f=$('found');f.classList.remove('ok');f.textContent='Bezig met lezen…';
+ try{const text=/\.zip$/i.test(file.name)||file.type.includes('zip')?await G.csvFromZip(file):await file.text();
+  const a=G.analyze(text,new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Ingelezen uit '+file.name+':');dirty=true;go();toast('Strava-export ingelezen');f.scrollIntoView({block:'nearest'})}
+ catch(e){f.innerHTML=`<span class="err">${esc(e.message||'Het bestand kon niet worden gelezen.')}</span>`}}
 $('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-analysis')}catch(e){}$('found').textContent='Strava-gegevens gewist. Het schema gebruikt de waarden hieronder.';$('found').classList.remove('ok');$('clr').hidden=true;$('csv').value='';go()});
 $('csv').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
