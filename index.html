@@ -64,6 +64,7 @@ label small,.note{font-weight:400;color:var(--mute);font-size:14px}
 .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
 .box{background:var(--card);border-radius:10px;padding:clamp(16px,2.5vw,28px)}
 .box h2{margin-bottom:6px}
+.hms{border:0;margin:0;padding:0;font-weight:600;font-size:15px}.hms legend{padding:0}.hms div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center}.hms input{text-align:center}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:14px}
 .drop{border:2px dashed var(--mute);border-radius:8px;padding:16px;margin-top:12px;text-align:center}
 .drop.on{border-color:var(--tar);background:color-mix(in srgb,var(--tar) 8%,transparent)}
@@ -100,7 +101,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   <div class="grid2">
    <label for="refDist">Recente prestatie
     <select id="refDist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2">Marathon</option></select></label>
-   <label for="refTime">Tijd <small>(u:mm:ss of mm:ss)</small><input id="refTime" inputmode="numeric" value="27:00"></label>
+   <fieldset class="hms"><legend>Tijd</legend><div><input id="refH" type="number" inputmode="numeric" min="0" max="9" placeholder="uur" aria-label="Tijd uur" value="0"><span>:</span><input id="refM" type="number" inputmode="numeric" min="0" max="59" placeholder="min" aria-label="Tijd min" value="27"><span>:</span><input id="refS" type="number" inputmode="numeric" min="0" max="59" placeholder="sec" aria-label="Tijd sec" value="00"></div></fieldset>
    <label for="wkKm">Kilometers per week nu<input id="wkKm" type="number" min="0" max="200" value="20"></label>
    <label for="longest">Langste run laatste 2 maanden <small>(km)</small><input id="longest" type="number" min="0" max="60" value="12"></label>
   </div>
@@ -111,7 +112,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   <div class="grid2">
    <label for="dist">Afstand
     <select id="dist"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1" selected>Halve marathon</option><option value="42.2">Marathon</option></select></label>
-   <label for="goal">Doeltijd<input id="goal" inputmode="numeric" value="1:59:00"></label>
+   <fieldset class="hms"><legend>Doeltijd</legend><div><input id="goalH" type="number" inputmode="numeric" min="0" max="9" placeholder="uur" aria-label="Doeltijd uur" value="1"><span>:</span><input id="goalM" type="number" inputmode="numeric" min="0" max="59" placeholder="min" aria-label="Doeltijd min" value="59"><span>:</span><input id="goalS" type="number" inputmode="numeric" min="0" max="59" placeholder="sec" aria-label="Doeltijd sec" value="00"></div></fieldset>
    <label for="race">Wedstrijddatum<input id="race" type="date"></label>
    <label for="start">Start schema<input id="start" type="date"></label>
   </div>
@@ -436,7 +437,7 @@ function note(){$('dlNote').textContent=DL.ns||!inClaude?'':'Downloaden kan in d
 note();
 
 function readForm(){
- const err=[];const refT=G.pt($('refTime').value),goal=G.pt($('goal').value),race=G.pdate($('race').value),start=G.pdate($('start').value);
+ const err=[];const hms=k=>(+$(k+'H').value||0)*3600+(+$(k+'M').value||0)*60+(+$(k+'S').value||0),refT=hms('ref'),goal=hms('goal'),race=G.pdate($('race').value),start=G.pdate($('start').value);
  if(!(refT>0))err.push('Vul een geldige tijd in bij je recente prestatie.');
  if(!(goal>0))err.push('Vul een geldige doeltijd in.');
  if(!race)err.push('Kies een wedstrijddatum.');if(!start)err.push('Kies een startdatum.');
@@ -494,7 +495,7 @@ function useAnalysis(a,src){A=a;$('clr').hidden=false;const f=$('found');
  if(a.t5)li.push(`Beste prestatie, omgerekend naar 5 km: ${G.fmt(a.t5)}${a.best?` (uit een run van ${a.best.km.toFixed(1).replace('.',',')} km op ${a.best.d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})})`:''}`);
  if(a.longPace)li.push(`Tempo lange runs (12 km+): ${G.mp(a.longPace)}/km`);
  f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
- if(a.t5){$('refDist').value='5';$('refTime').value=G.fmt(a.t5)}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
+ if(a.t5){$('refDist').value='5';const t=Math.round(a.t5);$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0')}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
 }
 function readFile(file){if(!file)return;const r=new FileReader();$('found').textContent='Bezig met lezen…';
  r.onload=()=>{try{const a=G.analyze(String(r.result),new Date());if(a.best)a.best.d=new Date(a.best.d);useAnalysis(a,'Uit je Strava-export:');dirty=true;go()}catch(e){$('found').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
