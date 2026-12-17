@@ -126,6 +126,7 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
   </div>
   <p class="err" id="formErr" role="alert"></p>
   <button id="go" style="margin-top:4px">Maak mijn schema</button>
+  <p class="note" id="saved" hidden style="margin:10px 0 0">Je gegevens en je schema worden in deze browser onthouden. <button class="ghost" id="reset" style="min-height:36px;padding:0 10px;font-size:14px;margin-left:4px">Begin opnieuw</button></p>
  </div>
 </div>
 </section>
@@ -494,12 +495,13 @@ function render(){
  const fd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
  $('weeks').innerHTML=P.weeks.map(w=>`<details ${w.w<=2||w.w==P.N?'open':''}><summary><b>Week ${w.w}</b><span>${fd(w.start)}</span><span class="ph">${G.PH[w.phase]}${w.cut?' · herstel':''}</span><span class="km">${w.km} km</span></summary>
  <div class="scroll"><table class="stack"><thead><tr><th>Dag</th><th>Training</th><th>Omschrijving</th><th>km</th><th>Kopieer voor Watch</th></tr></thead><tbody>${w.s.map((s,i)=>`<tr class="${s.race?'race':''}"><td class="n">${G.DOW[s.dow]} ${fd(s.date)}</td><td><b>${esc(s.title.split(' · ')[1])}</b><br><span class="note">${esc(s.type)}</span></td><td>${esc(s.nl)}</td><td class="n">${s.km}</td><td class="n"><button class="ghost" data-c="${w.w}-${i}-t">Titel</button> <button class="ghost" data-c="${w.w}-${i}-x">Training</button></td></tr>`).join('')}</tbody></table></div></details>`).join('');
- $('exTag').hidden=dirty;$('formErr').textContent='';
+ $('exTag').hidden=dirty;$('formErr').textContent='';if(dirty)saveForm();
+ $('saved').hidden=!dirty;
  try{localStorage.setItem('sg-analysis',JSON.stringify(A))}catch(e){}
 }
 function go(){try{render()}catch(e){$('formErr').textContent=e.message}}
 $('go').addEventListener('click',()=>{dirty=true;go();document.getElementById('planTitle').scrollIntoView({behavior:'smooth'})});
-document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv')dirty=true});
+document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){dirty=true;saveForm()}});document.addEventListener('change',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){dirty=true;saveForm()}});
 $('weeks').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b||!P)return;const[w,i,k]=b.dataset.c.split('-');const s=P.weeks[+w-1].s[+i];
  try{await navigator.clipboard.writeText(k=='t'?s.title:s.en);toast(k=='t'?'Titel gekopieerd':'Training gekopieerd')}catch(x){toast('Kopiëren lukte niet')}});
 async function save(name,data){if(!P)return;
@@ -513,12 +515,12 @@ $('xTxt').addEventListener('click',()=>save(base()+'-watch.txt',G.toTXT(P)));
 $('xFit').addEventListener('click',()=>save(base()+'-garmin-fit.zip',G.fitZip(P,Date.now())));
 $('cCsv').addEventListener('click',async()=>{if(!P)return;try{await navigator.clipboard.writeText(G.toTSV(P));toast('Tabel gekopieerd: plak in Numbers, Excel of Sheets')}catch(e){toast('Kopiëren lukte niet')}});
 
-function useAnalysis(a,src){A=a;$('clr').hidden=false;const f=$('found');
+function useAnalysis(a,src,keep){A=a;$('clr').hidden=false;const f=$('found');
  const li=[`${a.n} hardloopactiviteiten gevonden${a.recent?'':' (geen in de laatste 8 weken: de nieuwste zijn gebruikt)'}`,`Gemiddeld ${a.weeklyKm} km per week, ${String(a.perWeek).replace('.',',')} runs per week`,`Langste run: ${String(a.longest).replace('.',',')} km`];
  if(a.t5)li.push(`Beste prestatie, omgerekend naar 5 km: ${G.fmt(a.t5)}${a.best?` (uit een run van ${a.best.km.toFixed(1).replace('.',',')} km op ${a.best.d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})})`:''}`);
  if(a.longPace)li.push(`Tempo lange runs (12 km+): ${G.mp(a.longPace)}/km`);
  f.classList.add('ok');f.innerHTML=`<b>${esc(src)}</b><ul>${li.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
- if(a.t5){$('refDist').value='5';const t=Math.round(a.t5);$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0')}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
+ if(keep)return;if(a.t5){$('refDist').value='5';const t=Math.round(a.t5);$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0')}$('wkKm').value=a.weeklyKm;$('longest').value=Math.round(a.longest);
 }
 async function readFile(file){if(!file)return;const f=$('found');f.classList.remove('ok');f.textContent='Bezig met lezen…';
  try{const text=/\.zip$/i.test(file.name)||file.type.includes('zip')?await G.csvFromZip(file):await file.text();
@@ -527,7 +529,12 @@ async function readFile(file){if(!file)return;const f=$('found');f.classList.rem
 $('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-analysis')}catch(e){}$('found').textContent='Strava-gegevens gewist. Het schema gebruikt de waarden hieronder.';$('found').classList.remove('ok');$('clr').hidden=true;$('csv').value='';go()});
 $('csv').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
-try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:');dirty=true}}catch(e){}
+const FK='sg-form-v1',FIDS=['refDist','refH','refM','refS','wkKm','longest','dist','goalH','goalM','goalS','race','start','longDay','raceName'];
+function saveForm(){try{const v={};FIDS.forEach(i=>v[i]=$(i).value);v.days=[...document.querySelectorAll('#days input')].map(x=>x.checked);localStorage.setItem(FK,JSON.stringify(v))}catch(e){}}
+let restored=false;
+try{const v=JSON.parse(localStorage.getItem(FK)||'null');if(v){FIDS.forEach(i=>{if(v[i]!=null&&$(i))$(i).value=v[i]});if(Array.isArray(v.days))document.querySelectorAll('#days input').forEach((x,i)=>x.checked=!!v.days[i]);restored=true;dirty=true}}catch(e){}
+$('reset').addEventListener('click',()=>{try{localStorage.removeItem(FK);localStorage.removeItem('sg-analysis')}catch(e){}location.reload()});
+try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:',restored);dirty=true}}catch(e){}
 go();
 self.SGrender=go;
 }

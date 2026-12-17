@@ -2,7 +2,7 @@
 
 Een webpagina die een persoonlijk hardloopschema maakt voor 5 km, 10 km, een halve of een hele marathon. Je uploadt je Strava-export (of vult je niveau zelf in), kiest je doel en je loopdagen, en krijgt een schema met intervallen, tempolopen en duurlopen, klaar voor je Apple Watch, Garmin of agenda.
 
-Alles draait in de browser: er gaat geen data naar een server, en er is geen build-stap of backend nodig. Een ingelezen Strava-export wordt alleen in de browser van die gebruiker onthouden (localStorage) en is met één knop te wissen.
+Alles draait in de browser: er gaat geen data naar een server, en er is geen build-stap of backend nodig. De ingevulde gegevens en een ingelezen Strava-export worden alleen in de browser van die gebruiker onthouden (localStorage). Het schema wordt daar deterministisch uit berekend, dus na herladen staat hetzelfde schema er weer. Met "Begin opnieuw" wis je alles. Wil je je schema op een ander apparaat, gebruik dan de exports (CSV, .ics).
 
 ## Gebruik
 
