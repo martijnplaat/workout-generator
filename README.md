@@ -31,6 +31,7 @@ Een balk bovenaan (blijft staan bij scrollen) met **Niveau**, **Doel**, **Haalba
 | Garmin FIT-workouts (.zip) | Uitpakken en de `.fit`-bestanden (met dezelfde titel als naam) in `GARMIN/NewFiles` op je horloge zetten (USB). Ook te importeren in apps als Watchletic |
 | Agenda (.ics) | Elke training als afspraak met de titel, de beschrijving en de Watch-tekst |
 | CSV / Kopieer als tabel | Spreadsheet (Numbers, Excel, Google Sheets) |
+| Print (A4) | Weekoverzicht op A4 (per week één regel, per dag een kolom, met tempozones en de wedstrijd gemarkeerd). Op GitHub Pages opent het printvenster; binnen Claude krijg je een .html-bestand dat bij openen het printvenster toont |
 
 ### Apple Watch: zo zet je een week klaar
 

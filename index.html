@@ -227,6 +227,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
   <button id="xFit">Garmin FIT-workouts (.zip)</button>
   <button id="xTxt" class="ghost">Watch-teksten (.txt)</button>
   <button id="cCsv" class="ghost">Kopieer als tabel</button>
+  <button id="xPrint" class="ghost">Print (A4)</button>
  </div>
  <p class="note" id="dlNote" style="margin:0 0 12px"></p>
  <div class="share" id="shareBox">
@@ -496,7 +497,27 @@ function readCode(h){const p=String(h||'').replace(/^#/,'').split('-');if(p[0]!=
  const v={dist:CD[p[1]],goal:parseInt(p[2],36),race:dmy(p[3]),start:dmy(p[4]),days:[0,1,2,3,4,5,6].filter(d=>parseInt(p[5],36)>>d&1),longDay:+p[6],refDist:CD[p[7]],refT:parseInt(p[8],36),wkKm:+p[9],longest:+p[10],raceName:''};
  try{if(p[11])v.raceName=new TextDecoder().decode(Uint8Array.from((p[11].match(/../g)||[]).map(x=>parseInt(x,16))))}catch(e){v.raceName=''}
  if(!v.dist||!v.refDist||!(v.goal>0)||!(v.refT>0)||!v.race||!v.start||v.days.length<2||!(v.longDay>=0&&v.longDay<7))return null;return v}
-self.SG={csvFromZip,shareCode,readCode,DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
+/* ---- printversie A4 ---- */
+function printHTML(P,m,auto){const e=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const fd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'}),D=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+ const rows=P.weeks.map(w=>{const by={};w.s.forEach(s=>by[s.dow]=s);
+  return `<tr class="${w.cut||w.phase=='taper'?'lt':''}"><th><b>W${w.w}</b><span>${e(fd(w.start))}</span><span>${w.km} km</span></th>${D.map((_,i)=>{const s=by[i];if(!s)return '<td></td>';
+   return `<td class="${s.race?'rc':''}"><b>${e(s.title.split(' · ')[1])}</b><span>${e(s.type)}</span></td>`}).join('')}</tr>`}).join('');
+ const z=m.zones.map(r=>`<td><b>${e(r[0])}</b><br>${e(r[1])}</td>`).join('');
+ return `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>${e(m.title)}</title><style>
+@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:9pt/1.25 Arial,Helvetica,sans-serif;color:#000;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{font-size:15pt;margin:0 0 2mm}p{margin:0 0 3mm}.z{width:100%;border-collapse:collapse;margin:0 0 4mm}.z td{border:.3mm solid #999;padding:1.2mm 1.6mm;font-size:8pt;vertical-align:top}
+table.s{width:100%;border-collapse:collapse;table-layout:fixed}.s th,.s td{border:.3mm solid #999;padding:1mm 1.2mm;vertical-align:top;text-align:left;font-size:7.6pt}
+.s thead th{background:#eee;font-size:8pt}.s col.w{width:13%}.s tbody th{font-weight:400;background:#f6f6f6}.s tbody th b{font-size:9pt}
+.s span{display:block;color:#444;font-size:6.8pt}.s tbody th span{color:#000}.s tr{break-inside:avoid;page-break-inside:avoid}.s thead{display:table-header-group}
+tr.lt th,tr.lt td{background:#f3f3f3}.rc{background:#ffe066!important}.n{font-size:7pt;color:#444;margin-top:2mm}
+@media screen{body{max-width:200mm;margin:8mm auto;padding:0 4mm}}
+</style></head><body><h1>${e(m.title)}</h1><p>${e(m.sub)}</p>
+<table class="z"><tr>${z}</tr></table>
+<table class="s"><colgroup><col class="w">${'<col>'.repeat(7)}</colgroup><thead><tr><th>Week</th>${D.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+<p class="n">Grijze weken: herstel of taper. Tempo's per training staan in de app en in de Watch-tekst. Gemaakt met de hardloopschema-generator.</p>
+${auto?'<script>addEventListener("load",()=>setTimeout(()=>print(),300))<\/script>':''}</body></html>`}
+self.SG={csvFromZip,printHTML,shareCode,readCode,DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
 }
 </script>
 
@@ -532,7 +553,7 @@ $('start').value=G.dkey(G.addD(G.monday(today),7));
 if(!$('race').value)$('race').value=G.dkey(G.addD(G.monday(today),7*20+6));
 let P=null,A=null,dirty=false;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
-function note(){$('dlNote').textContent=DL.ns||!inClaude?'':'Downloaden kan in deze weergave niet. Gebruik "Kopieer als tabel" of de Kopieer-knoppen per training, of open de pagina in claude.ai.'}
+function note(){$('dlNote').textContent=DL.ns?(inClaude?'Print (A4) geeft hier een bestand: open het en het printvenster verschijnt.':''):!inClaude?'':'Downloaden kan in deze weergave niet. Gebruik "Kopieer als tabel" of de Kopieer-knoppen per training, of open de pagina in claude.ai.'}
 note();
 
 function readForm(){
@@ -589,6 +610,13 @@ async function save(name,data){if(!P)return;
  if(inClaude){toast('Downloaden kan hier niet');return}
  const u=URL.createObjectURL(new Blob([data])),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 const base=()=>'hardloopschema-'+$('race').value;
+function printMeta(){const o=readForm(),nm=$('raceName').value.trim()||G.DNAME[o.dist];
+ return {title:'Hardloopschema: '+nm,sub:`${G.DNAME[o.dist]} op ${G.pdate($('race').value).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · doel ${G.fmt(o.goal)} · ${P.N} weken · ${P.days.length} loopdagen per week`,
+  zones:[['Rustig',G.mp(P.Zc.EL)+'–'+G.mp(P.Zc.EH)],['Marathontempo',G.mp(P.Zc.MP)+' → '+G.mp(P.Zg.MP)],['Halve marathon',G.mp(P.Zc.HMP)+' → '+G.mp(P.Zg.HMP)],['Drempel',G.mp(P.Zc.T)+' → '+G.mp(P.Zg.T)],['Interval',G.mp(P.Zc.I)+' → '+G.mp(P.Zg.I)],['Snelheid',G.mp(P.Zc.R)+' → '+G.mp(P.Zg.R)]].map(([a,b])=>[a,b+' /km'])}}
+$('xPrint').addEventListener('click',async()=>{if(!P)return;
+ if(!inClaude){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);f.srcdoc=G.printHTML(P,printMeta(),false);
+  f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('Printen lukte niet')}setTimeout(()=>f.remove(),60000)};return}
+ save(base()+'-print.html',G.printHTML(P,printMeta(),true))});
 $('xCsv').addEventListener('click',()=>save(base()+'.csv','\ufeff'+G.toCSV(P)));
 $('xIcs').addEventListener('click',()=>{const n=new Date(),st=n.getUTCFullYear()+String(n.getUTCMonth()+1).padStart(2,'0')+String(n.getUTCDate()).padStart(2,'0')+'T'+String(n.getUTCHours()).padStart(2,'0')+String(n.getUTCMinutes()).padStart(2,'0')+'00Z';save(base()+'.ics',G.toICS(P,st))});
 $('xTxt').addEventListener('click',()=>save(base()+'-watch.txt',G.toTXT(P)));
