@@ -77,3 +77,14 @@ const zipBytes = (() => { // minimale zip (store) met export_1/activities.csv
 })();
 const fromZip = await G.csvFromZip(zipBytes);
 assert.equal(G.analyze(fromZip, new Date(2026, 11, 17)).n, 3, 'zip levert dezelfde runs');
+
+// 8. Deellink: heen en terug, alleen letters/cijfers/streepjes, zelfde schema
+const v0 = { dist: '42.2', goal: 12600, race: '2027-10-31', start: '2026-12-21', days: [1, 3, 6], longDay: 6, refDist: '5', refT: 1393, wkKm: 27, longest: 20, raceName: 'Marathon Den Haag – één' };
+const code = G.shareCode(v0);
+assert.match(code, /^[A-Za-z0-9-]+$/, 'deelcode is een geldige #naam');
+const v1 = G.readCode('#' + code);
+assert.deepEqual({ ...v1 }, { ...v0 });
+const mk = v => G.plan({ dist: v.dist, goal: v.goal, race: G.pdate(v.race), start: G.pdate(v.start), days: v.days, longDay: v.longDay, t5: G.rieg(v.refT, G.DIST[v.refDist], 5), weeklyKm: v.wkKm, longest: v.longest, raceName: v.raceName });
+assert.equal(G.toCSV(mk(v0)), G.toCSV(mk(v1)), 'zelfde schema uit de link');
+assert.equal(G.readCode('#iets-anders'), null);
+console.log('deelcode', code.length, 'tekens:', code);

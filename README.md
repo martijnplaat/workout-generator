@@ -13,6 +13,12 @@ Alles draait in de browser: er gaat geen data naar een server, en er is geen bui
 3. **Je doel:** kies een wedstrijd uit de lijst met Nederlandse wedstrijden in 2027 (vult afstand, datum en naam in en stelt een doeltijd voor op basis van je niveau), of vul het zelf in. Daarna je loopdagen (2 tot 6 per week). De lijst staat als `RACES` in `index.html` en is in december 2026 gecontroleerd.
 4. Klik op **Maak mijn schema**.
 
+## Schema delen
+
+Met **Deel dit schema** maak je een link als `https://martijnplaat.github.io/workout-generator/#s1-m-9q0-20271031-…`. Er is geen database: de invoer (afstand, doeltijd, datums, loopdagen, niveau, naam van de wedstrijd) staat in de link zelf, en de pagina rekent daar hetzelfde schema uit. De Strava-historie gaat niet mee. Wie de link opent, ziet het schema zonder dat zijn eigen opgeslagen schema wordt overschreven; pas na een aanpassing of "Maak er mijn schema van" wordt het in zijn browser bewaard.
+
+Het `s1`-voorvoegsel is de versie van het formaat. Verandert de rekenlogica later, dan kan een oude link een iets ander schema opleveren; houd daarom de exports (CSV, .ics) als vaste kopie.
+
 ## Navigatie
 
 Een balk bovenaan (blijft staan bij scrollen) met **Niveau**, **Doel**, **Haalbaar** en **Schema**; het onderdeel waar je bent licht op. Op mobiel staan de trainingen als kaartjes.

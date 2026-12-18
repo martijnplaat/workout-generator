@@ -74,6 +74,7 @@ html{scroll-padding-top:64px}
 <nav class="nav" aria-label="Onderdelen"><div class="wrap">
  <button data-go="s-niveau">Niveau</button><button data-go="s-doel">Doel</button><button data-go="s-haalbaar">Haalbaar</button><button data-go="s-schema">Schema</button>
 </div></nav>
+<div class="wrap" style="padding:12px max(5vw,16px) 0"><p class="sharedBanner" id="sharedBanner" hidden>Je bekijkt een gedeeld schema. Pas je iets aan bij Niveau of Doel, dan wordt het jouw eigen schema in deze browser. <button class="ghost" id="ownIt">Maak er mijn schema van</button></p></div>
 
 <style>
 .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
@@ -181,6 +182,11 @@ ol.how{margin:.4em 0 0;padding-left:1.2em;font-size:15px}
 </section>
 
 <style>
+.share{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;margin:4px 0 14px}
+.share input{font-size:14px}
+.sharedBanner{margin:0!important;background:color-mix(in srgb,var(--tape) 35%,var(--bg));border-radius:8px;padding:12px 14px;margin:0 0 14px}
+.sharedBanner button{min-height:36px;margin-left:6px;font-size:14px}
+@media(max-width:600px){.share{grid-template-columns:1fr}}
 .exp{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
 .weeks details{border-top:1px solid var(--line)}
 .weeks summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:12px 0;list-style:none}
@@ -223,6 +229,12 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
   <button id="cCsv" class="ghost">Kopieer als tabel</button>
  </div>
  <p class="note" id="dlNote" style="margin:0 0 12px"></p>
+ <div class="share" id="shareBox">
+  <button id="share">Deel dit schema</button>
+  <input id="shareUrl" readonly aria-label="Deellink" placeholder="De deellink verschijnt hier">
+  <p class="note" style="margin:4px 0 0;grid-column:1/-1">De link bevat alleen je doel, datums, loopdagen en niveau (geen Strava-historie). Wie hem opent, ziet hetzelfde schema.</p>
+ </div>
+
  <div class="weeks" id="weeks"></div>
 
  <div class="watch">
@@ -475,7 +487,16 @@ async function csvFromZip(f){
  if(hit.m!=8||typeof DecompressionStream=='undefined')throw new Error('Deze zip kan je browser niet uitpakken. Pak hem uit en upload activities.csv.');
  return await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
 }
-self.SG={csvFromZip,DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
+/* ---- deelcode: alle invoer in één hash van letters, cijfers en streepjes ---- */
+const DC={'42.2':'m','21.1':'h','10':'t','5':'v'},CD={m:'42.2',h:'21.1',t:'10',v:'5'};
+const ymd=s=>String(s).replace(/-/g,''),dmy=s=>/^\d{8}$/.test(s)?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):null;
+function shareCode(v){const hx=[...new TextEncoder().encode((v.raceName||'').slice(0,40))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ return ['s1',DC[v.dist],Math.round(v.goal).toString(36),ymd(v.race),ymd(v.start),v.days.reduce((a,d)=>a|(1<<d),0).toString(36),v.longDay,DC[v.refDist],Math.round(v.refT).toString(36),Math.round(v.wkKm)||0,Math.round(v.longest)||0,hx].join('-')}
+function readCode(h){const p=String(h||'').replace(/^#/,'').split('-');if(p[0]!='s1'||p.length<11)return null;
+ const v={dist:CD[p[1]],goal:parseInt(p[2],36),race:dmy(p[3]),start:dmy(p[4]),days:[0,1,2,3,4,5,6].filter(d=>parseInt(p[5],36)>>d&1),longDay:+p[6],refDist:CD[p[7]],refT:parseInt(p[8],36),wkKm:+p[9],longest:+p[10],raceName:''};
+ try{if(p[11])v.raceName=new TextDecoder().decode(Uint8Array.from((p[11].match(/../g)||[]).map(x=>parseInt(x,16))))}catch(e){v.raceName=''}
+ if(!v.dist||!v.refDist||!(v.goal>0)||!(v.refT>0)||!v.race||!v.start||v.days.length<2||!(v.longDay>=0&&v.longDay<7))return null;return v}
+self.SG={csvFromZip,shareCode,readCode,DIST,DNAME,rieg,fmt,pt,dkey,pdate,monday,addD,zones,analyze,plan,toCSV,toTSV,toICS,toTXT,fitZip,fitWorkout,mp,DOW,PH};
 }
 </script>
 
@@ -560,7 +581,7 @@ $('races').addEventListener('click',e=>{const b=e.target.closest('button[data-r]
  document.querySelectorAll('.race').forEach(x=>x.classList.toggle('sel',x.dataset.i==b.dataset.r));
  dirty=true;saveForm();go();toast(r[1]+' gekozen: pas je doeltijd aan als je wilt');$('goalH').scrollIntoView({block:'center'})});
 $('go').addEventListener('click',()=>{dirty=true;go();document.getElementById('planTitle').scrollIntoView({behavior:'smooth'})});
-document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){dirty=true;saveForm()}});document.addEventListener('change',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){dirty=true;saveForm()}});
+document.addEventListener('input',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){if(shared){shared=false;$('sharedBanner').hidden=true}dirty=true;saveForm()}});document.addEventListener('change',e=>{if(e.target.closest('.steps')&&e.target.id!='csv'){dirty=true;saveForm()}});
 $('weeks').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b||!P)return;const[w,i,k]=b.dataset.c.split('-');const s=P.weeks[+w-1].s[+i];
  try{await navigator.clipboard.writeText(k=='t'?s.title:s.en);toast(k=='t'?'Titel gekopieerd':'Training gekopieerd')}catch(x){toast('Kopiëren lukte niet')}});
 async function save(name,data){if(!P)return;
@@ -589,11 +610,24 @@ $('clr').addEventListener('click',()=>{A=null;try{localStorage.removeItem('sg-an
 $('csv').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
 const FK='sg-form-v1',FIDS=['refDist','refH','refM','refS','wkKm','longest','dist','goalH','goalM','goalS','race','start','longDay','raceName'];
-function saveForm(){try{const v={};FIDS.forEach(i=>v[i]=$(i).value);v.days=[...document.querySelectorAll('#days input')].map(x=>x.checked);localStorage.setItem(FK,JSON.stringify(v))}catch(e){}}
+let shared=false;
+function saveForm(){if(shared)return;try{const v={};FIDS.forEach(i=>v[i]=$(i).value);v.days=[...document.querySelectorAll('#days input')].map(x=>x.checked);localStorage.setItem(FK,JSON.stringify(v))}catch(e){}}
 let restored=false;
+const fromHash=G.readCode(location.hash);
+function applyCode(v){const t=v.refT,g=v.goal;$('refDist').value=v.refDist;$('refH').value=Math.floor(t/3600);$('refM').value=Math.floor(t%3600/60);$('refS').value=String(t%60).padStart(2,'0');
+ $('wkKm').value=v.wkKm;$('longest').value=v.longest;$('dist').value=v.dist;$('goalH').value=Math.floor(g/3600);$('goalM').value=String(Math.floor(g%3600/60)).padStart(2,'0');$('goalS').value=String(g%60).padStart(2,'0');
+ $('race').value=v.race;$('start').value=v.start;$('longDay').value=v.longDay;$('raceName').value=v.raceName;document.querySelectorAll('#days input').forEach((x,i)=>x.checked=v.days.includes(i))}
 try{const v=JSON.parse(localStorage.getItem(FK)||'null');if(v){FIDS.forEach(i=>{if(v[i]!=null&&$(i))$(i).value=v[i]});if(Array.isArray(v.days))document.querySelectorAll('#days input').forEach((x,i)=>x.checked=!!v.days[i]);restored=true;dirty=true}}catch(e){}
+$('ownIt').addEventListener('click',()=>{shared=false;saveForm();$('sharedBanner').hidden=true;toast('Bewaard als jouw schema')});
+const BASE='https://martijnplaat.github.io/workout-generator/';
+function shareLink(){const v={dist:$('dist').value,goal:(+$('goalH').value||0)*3600+(+$('goalM').value||0)*60+(+$('goalS').value||0),race:$('race').value,start:$('start').value,days:[...document.querySelectorAll('#days input:checked')].map(x=>+x.value),longDay:+$('longDay').value,refDist:$('refDist').value,refT:(+$('refH').value||0)*3600+(+$('refM').value||0)*60+(+$('refS').value||0),wkKm:+$('wkKm').value,longest:+$('longest').value,raceName:$('raceName').value.trim()};
+ const own=location.protocol=='https:'&&!/claudeusercontent|claude\.ai/.test(location.host);return (own?location.origin+location.pathname:BASE)+'#'+G.shareCode(v)}
+$('share').addEventListener('click',async()=>{if(!P)return;const u=shareLink();$('shareUrl').value=u;
+ if(!inClaude&&navigator.share){try{await navigator.share({title:$('planTitle').textContent,url:u});return}catch(e){}}
+ try{await navigator.clipboard.writeText(u);toast('Deellink gekopieerd')}catch(e){$('shareUrl').select();toast('Kopieer de link hieronder')}});
 $('reset').addEventListener('click',()=>{try{localStorage.removeItem(FK);localStorage.removeItem('sg-analysis')}catch(e){}location.reload()});
 try{const s=JSON.parse(localStorage.getItem('sg-analysis')||'null');if(s&&s.n){if(s.best)s.best.d=new Date(s.best.d);useAnalysis(s,'Eerder ingelezen Strava-export:',restored);dirty=true}}catch(e){}
+if(fromHash){applyCode(fromHash);shared=true;dirty=true;$('sharedBanner').hidden=false}
 go();
 document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b)$(b.dataset.go).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 {const ids=['s-niveau','s-doel','s-haalbaar','s-schema'],btn=id=>document.querySelector(`.nav button[data-go="${id}"]`);
